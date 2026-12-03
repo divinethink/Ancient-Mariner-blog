@@ -26,6 +26,7 @@ const MENU_PAGES = [
 
 // খাতা থেকে খোলা পাতাগুলো (নিচের নেভে "খাতা" সক্রিয় রাখতে)
 const NOTEBOOK_PAGES = [
+  "/dashboard/year",
   "/dashboard/learned",
   "/dashboard/shelf",
   "/dashboard/trips",

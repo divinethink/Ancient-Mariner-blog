@@ -372,6 +372,10 @@ export function AddProvider({ children }: { children: ReactNode }) {
                   <span aria-hidden>📝</span>
                   {bn.review.menu}
                 </Link>
+                <Link href="/dashboard/year" onClick={() => setMode("closed")} className={row}>
+                  <span aria-hidden>📅</span>
+                  {bn.year.title}
+                </Link>
                 <Link href="/dashboard/letters" onClick={() => setMode("closed")} className={row}>
                   <span aria-hidden>💌</span>
                   {bn.letters.menu}
