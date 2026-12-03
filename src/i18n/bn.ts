@@ -101,7 +101,7 @@ export const bn = {
     nextStep: "এবার লাইব্রেরিতে লেখাগুলো দেখে Bulk দিয়ে একসাথে publish করতে পারেন।",
   },
   backup: {
-    title: "ব্যাকআপ",
+    title: "ব্যাকআপ ও রিস্টোর",
     pageIntro: "অটো ব্যাকআপ চলে। দরকারে নিজে নামান বা ফিরিয়ে আনুন।",
     manualTitle: "ম্যানুয়াল ব্যাকআপ (JSON)",
     sum: { manual: "সব ডেটা এক ফাইলে", text: "Markdown / HTML / Word", restore: "ফাইল থেকে ফেরানো" },
@@ -172,7 +172,7 @@ export const bn = {
       heading: "লেখা-সংগ্রহ",
     },
     restore: {
-      title: "JSON থেকে পুনরুদ্ধার",
+      title: "রিস্টোর (JSON ফাইল থেকে)",
       intro:
         "Drive বা ম্যানুয়াল export-এর JSON ফাইল (একটা বা একাধিক) বেছে নিন। আগে শুধু দেখানো হয় কী যোগ হবে — কিছু লেখা বা মোছা হয় না।",
       pick: "ফাইল বাছুন",
