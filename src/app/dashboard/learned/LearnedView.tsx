@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { IdeaTextSchema, type IdeaWithId } from "@/data/ideaRepo";
 import { getIdeaRepo } from "@/data/ideaRepo.wire";
 import { listLearned } from "@/data/learnedRepo.client";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { bn } from "@/i18n/bn";
 import { dayKey, formatMonthName } from "@/lib/datetime";
 import { IDEA_TEXT_MAX } from "@/lib/idea";
@@ -18,8 +19,10 @@ const dayText = (k: string) => `${bnNum(Number(k.slice(8, 10)))} ${bn.diary.mont
 
 const area = "w-full rounded-xl border border-line bg-surface p-3 text-base";
 const ghost = "min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-50";
-const primary = "min-h-11 rounded-full bg-btn-bg px-5 text-sm font-semibold text-btn-tx disabled:opacity-50";
-const nav = "flex size-11 items-center justify-center rounded-full border border-line disabled:opacity-40";
+const quiet = "min-h-11 rounded-full px-3 text-sm text-muted hover:bg-line disabled:opacity-50";
+const primary = "min-h-11 rounded-full bg-btn-bg px-6 text-sm font-semibold text-btn-tx shadow-sm disabled:opacity-40";
+const nav = "flex size-11 items-center justify-center rounded-full text-2xl text-accent-text hover:bg-line disabled:opacity-30";
+const tab = "min-h-11 flex-1 rounded-full text-base transition-colors";
 
 type Period = "week" | "month";
 
@@ -122,7 +125,7 @@ export function LearnedView() {
 
   return (
     <>
-      <form onSubmit={add}>
+      <form onSubmit={add} className="rounded-3xl border border-line bg-surface p-3 shadow-sm focus-within:border-btn-bg">
         <textarea
           rows={3}
           value={text}
@@ -130,11 +133,13 @@ export function LearnedView() {
           onChange={(e) => setText(e.target.value)}
           placeholder={t.placeholder}
           aria-label={t.title}
-          className={area}
+          className="w-full resize-none bg-transparent px-2 py-1 font-serif text-lg leading-relaxed outline-none focus-visible:outline-none"
         />
-        <button type="submit" disabled={busy || text.trim() === ""} className={`${primary} mt-2`}>
-          {t.save}
-        </button>
+        <div className="flex justify-end border-t border-line pt-3">
+          <button type="submit" disabled={busy || text.trim() === ""} className={primary}>
+            {t.save}
+          </button>
+        </div>
       </form>
       {error && (
         <p role="alert" className="mt-2 text-sm text-accent-text">
@@ -142,7 +147,7 @@ export function LearnedView() {
         </p>
       )}
 
-      <div className="mt-6 flex gap-2">
+      <div className="mt-7 flex gap-1 rounded-full border border-line bg-surface p-1">
         {(["week", "month"] as const).map((p) => (
           <button
             key={p}
@@ -152,7 +157,7 @@ export function LearnedView() {
               setPeriod(p);
               setOffset(0);
             }}
-            className={period === p ? primary : ghost}
+            className={`${tab} ${period === p ? "bg-btn-bg font-semibold text-btn-tx shadow-sm" : "text-muted hover:bg-line"}`}
           >
             {t[p]}
           </button>
@@ -162,9 +167,9 @@ export function LearnedView() {
         <button type="button" aria-label={t.prev} onClick={() => setOffset((o) => o - 1)} className={nav}>
           ‹
         </button>
-        <p className="text-center font-semibold" aria-live="polite">
+        <p className="text-center font-serif text-base font-semibold" aria-live="polite">
           {label}
-          {items && <span className="block text-sm font-normal text-muted">{t.count(bnNum(count))}</span>}
+          {count > 0 && <span className="block font-sans text-sm font-normal text-muted">{t.count(bnNum(count))}</span>}
         </p>
         <button type="button" aria-label={t.next} disabled={offset >= 0} onClick={() => setOffset((o) => Math.min(0, o + 1))} className={nav}>
           ›
@@ -180,13 +185,16 @@ export function LearnedView() {
         </div>
       )}
       {!items && !failed && <p className="mt-4 text-muted">{t.loading}</p>}
-      {items && count === 0 && <p className="mt-4 text-muted">{t.empty}</p>}
+      {items && count === 0 && <EmptyState icon="idea" text={t.empty} />}
       {[...days].map(([day, list]) => (
-        <section key={day} className="mt-4" aria-label={dayText(day)}>
-          <h2 className="mb-2 text-sm text-muted">{day === today ? `${t.today} · ${dayText(day)}` : dayText(day)}</h2>
+        <section key={day} className="mt-6" aria-label={dayText(day)}>
+          <h2 className="mb-3 flex items-center gap-3 text-sm font-semibold text-accent-text">
+            {day === today ? `${t.today} · ${dayText(day)}` : dayText(day)}
+            <span aria-hidden className="h-px flex-1 bg-line" />
+          </h2>
           <ul className="space-y-3">
             {list.map((it) => (
-              <li key={it.id} className="rounded-2xl border border-line bg-surface p-4">
+              <li key={it.id} className="rounded-2xl border border-line border-l-4 border-l-btn-bg bg-surface p-4 shadow-sm">
                 {editing?.id === it.id ? (
                   <>
                     <textarea
@@ -209,12 +217,12 @@ export function LearnedView() {
                 ) : (
                   <>
                     {it.title && <h3 className="mb-1 font-serif text-lg font-bold">{it.title}</h3>}
-                    <p className="whitespace-pre-wrap break-words leading-relaxed">{it.text}</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" disabled={busy} onClick={() => setEditing({ id: it.id, text: it.text })} className={ghost}>
+                    <p className="whitespace-pre-wrap break-words font-serif text-lg leading-relaxed">{it.text}</p>
+                    <div className="mt-2 flex flex-wrap justify-end gap-1">
+                      <button type="button" disabled={busy} onClick={() => setEditing({ id: it.id, text: it.text })} className={quiet}>
                         {t.edit}
                       </button>
-                      <ConfirmButton label={t.delete} question={t.confirmDelete} onConfirm={() => remove(it.id)} disabled={busy} className={ghost} />
+                      <ConfirmButton label={t.delete} question={t.confirmDelete} onConfirm={() => remove(it.id)} disabled={busy} className={quiet} />
                     </div>
                   </>
                 )}
