@@ -134,6 +134,8 @@ export function IdeaList() {
     );
   }
 
+  const ideas = load.items.filter((it) => it.type !== "learned");
+
   return (
     <>
       <button
@@ -145,11 +147,11 @@ export function IdeaList() {
         <Icon name="plus" size={20} strokeWidth={2.2} />
         {t.newIdea.replace("＋ ", "")}
       </button>
-      {load.items.length === 0 ? (
+      {ideas.length === 0 ? (
         <EmptyState icon="idea" text={t.empty} />
       ) : (
         <ul className="space-y-4">
-          {load.items.map((it) => (
+          {ideas.map((it) => (
             <li
               key={it.id}
               className="rounded-2xl border border-line border-l-4 border-l-btn-bg bg-surface p-4 shadow-sm"
@@ -292,7 +294,7 @@ function EditForm({
           onChange={(e) => setType(e.target.value as IdeaType)}
           className={`${field} min-h-11`}
         >
-          {IDEA_TYPE.map((k) => (
+          {IDEA_TYPE.filter((k) => k !== "learned").map((k) => (
             <option key={k} value={k}>
               {t.types[k]}
             </option>

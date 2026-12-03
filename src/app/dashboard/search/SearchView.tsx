@@ -143,7 +143,9 @@ export function SearchView({ initialQuery, initialType = "" }: { initialQuery: s
 
   const kindLabel = (e: SearchEntry) =>
     e.kind === "idea"
-      ? bn.search.kindIdea
+      ? e.contentType === "learned"
+        ? bn.learned.title
+        : bn.search.kindIdea
       : e.kind === "note"
         ? bn.search.kindNote
         : e.kind === "chapter"
@@ -318,10 +320,10 @@ export function SearchView({ initialQuery, initialType = "" }: { initialQuery: s
                       {bn.search.collapse}
                     </button>
                     <Link
-                      href={e.kind === "idea" ? "/dashboard/ideas" : "/dashboard/inbox"}
+                      href={e.kind !== "idea" ? "/dashboard/inbox" : e.contentType === "learned" ? "/dashboard/learned" : "/dashboard/ideas"}
                       className="flex min-h-11 items-center text-accent-text underline"
                     >
-                      {e.kind === "idea" ? bn.search.goIdeas : bn.search.goInbox}
+                      {e.kind !== "idea" ? bn.search.goInbox : e.contentType === "learned" ? bn.learned.title : bn.search.goIdeas}
                     </Link>
                   </div>
                 </div>

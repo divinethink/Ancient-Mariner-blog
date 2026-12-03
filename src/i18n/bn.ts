@@ -1463,6 +1463,29 @@ export const bn = {
     upcoming: "আসন্ন বিশেষ দিন",
     upcomingAll: "সব দেখুন →",
   },
+  learned: {
+    title: "আজ কী শিখলাম",
+    intro: "যা শিখলেন ছোট করে টুকে রাখুন। শুধু আপনি দেখতে পান।",
+    placeholder: "আজ কী নতুন জানলেন?",
+    save: "রাখুন",
+    week: "সপ্তাহ",
+    month: "মাস",
+    prev: "আগের",
+    next: "পরের",
+    today: "আজ",
+    count: (n: string) => `${n}টি নোট`,
+    loading: "আনা হচ্ছে…",
+    loadFailed: "নোট আনা যায়নি। নেট দেখে আবার চেষ্টা করুন।",
+    retry: "আবার চেষ্টা",
+    empty: "এই সময়ে কোনো নোট নেই।",
+    invalid: "খালি নোট রাখা যায় না।",
+    saveFailed: "রাখা যায়নি — লেখা আছে, আবার চাপুন।",
+    deleteFailed: "মোছা যায়নি।",
+    edit: "সম্পাদনা",
+    delete: "মুছুন",
+    confirmDelete: "নোটটি মুছবেন?",
+    cancel: "বাতিল",
+  },
   review: {
     title: "সাপ্তাহিক পর্যালোচনা",
     menu: "সাপ্তাহিক পর্যালোচনা",
@@ -1895,7 +1918,7 @@ export const bn = {
     newIdea: "＋ নতুন আইডিয়া",
     more: "আরও দেখান",
     less: "কম দেখান",
-    types: { quick: "দ্রুত", dialogue: "সংলাপ", character: "চরিত্র", concept: "ধারণা" } as Record<
+    types: { quick: "দ্রুত", dialogue: "সংলাপ", character: "চরিত্র", concept: "ধারণা", learned: "শিখলাম" } as Record<
       string,
       string
     >,

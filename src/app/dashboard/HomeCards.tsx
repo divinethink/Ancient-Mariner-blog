@@ -251,7 +251,7 @@ function IdeaPick() {
       .then((r) => r.list({ limit: 100 }))
       .then((l) => {
         if (dead) return;
-        const open = l.filter((i) => !i.convertedToPostId);
+        const open = l.filter((i) => !i.convertedToPostId && i.type !== "learned");
         setIdeas(open);
         setCur(pickRandom(open));
       })

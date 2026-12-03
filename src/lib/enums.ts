@@ -22,7 +22,7 @@ export const CONTENT_TYPE = [
 export const TAXONOMY_KIND = ["categories", "tags", "series"] as const;
 export const PAGE_STATUS = ["draft", "published"] as const;
 // P3b: ideas (Arch §৬) — Ideas contentType নয়, আলাদা collection; rules-এ enum-তালিকা লাগে না (owner-only)
-export const IDEA_TYPE = ["quick", "dialogue", "character", "concept"] as const;
+export const IDEA_TYPE = ["quick", "dialogue", "character", "concept", "learned"] as const;
 // P3b: notes — Inbox = `organized==false`; P7b-তে ফোন-শেয়ার `shared` ব্যবহার করবে
 export const NOTE_KIND = ["note", "shared"] as const;
 // P5a: revisions (Arch §৬) — chapter P14a-তে যোগ হবে; rules-এ enum-তালিকা লাগে না (owner-only, Zod boundary-তে যাচাই)

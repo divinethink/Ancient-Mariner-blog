@@ -15,3 +15,11 @@ export function weekRange(day: string, offset = 0): { from: string; to: string }
 
 /** দিন-key সীমার (সহ) ভেতরে কি */
 export const inRange = (day: string | undefined, from: string, to: string): boolean => day !== undefined && day >= from && day <= to;
+
+/** `day`-এর মাস (offset ±n মাস সরানো): প্রথম ও শেষ দিন-key */
+export function monthRange(day: string, offset = 0): { from: string; to: string } {
+  const y = Number(day.slice(0, 4));
+  const m = Number(day.slice(5, 7)) - 1 + Math.trunc(offset);
+  const key = (d: Date) => d.toISOString().slice(0, 10);
+  return { from: key(new Date(Date.UTC(y, m, 1))), to: key(new Date(Date.UTC(y, m + 1, 0))) };
+}
