@@ -10,7 +10,7 @@ describe("findInText", () => {
     expect(findInText("Blog blog", "BLOG")).toEqual([0, 5]);
   });
   it("যুক্তাক্ষর ঠিক থাকে", () => {
-    expect(findInText("ক্ষমা চাই, ক্ষমা দিন", "ক্ষমা")).toEqual([0, 9]);
+    expect(findInText("ক্ষমা চাই, ক্ষমা দিন", "ক্ষমা")).toEqual([0, 11]);
   });
   it("খালি বা অতি-লম্বা query-তে কিছু নয়", () => {
     expect(findInText("abc", "")).toEqual([]);
