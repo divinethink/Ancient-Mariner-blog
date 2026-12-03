@@ -24,6 +24,8 @@ export default function MenuPage() {
       </MenuGroup>
       <MenuGroup title={bn.dashboard.groupInsight}>
         <MenuRow href="/dashboard/stats" icon="chart" label={bn.dashboard.stats} />
+        <MenuRow href="/dashboard/review" icon="review" label={bn.review.menu} />
+        <MenuRow href="/dashboard/year" icon="calendar" label={bn.year.title} />
         <MenuRow href="/dashboard/shares" icon="link" label={bn.shareLink.menu} />
         <MenuRow href="/dashboard/comments" icon="comment" label={bn.comments.menu} />
       </MenuGroup>

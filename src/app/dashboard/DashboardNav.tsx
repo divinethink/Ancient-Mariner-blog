@@ -18,6 +18,8 @@ const MENU_PAGES = [
   "/dashboard/customize",
   "/dashboard/media",
   "/dashboard/stats",
+  "/dashboard/review",
+  "/dashboard/year",
   "/dashboard/shares",
   "/dashboard/comments",
   "/dashboard/backups",
@@ -26,11 +28,9 @@ const MENU_PAGES = [
 
 // খাতা থেকে খোলা পাতাগুলো (নিচের নেভে "খাতা" সক্রিয় রাখতে)
 const NOTEBOOK_PAGES = [
-  "/dashboard/year",
   "/dashboard/learned",
   "/dashboard/shelf",
   "/dashboard/trips",
-  "/dashboard/review",
   "/dashboard/letters",
   "/dashboard/ideas",
   "/dashboard/inbox",
