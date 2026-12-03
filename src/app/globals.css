@@ -86,6 +86,14 @@ main:has(.dash-shell) {
   margin: 0;
   padding: 0;
 }
+/* খুঁজুন ও বদলান (এডিটর): মিলের হাইলাইট; বর্তমান মিল গাঢ় */
+.pm .fr-hit {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 2px;
+}
+.pm .fr-cur {
+  background: color-mix(in srgb, var(--accent) 50%, transparent);
+}
 .pm {
   outline: none;
   min-height: 55vh;

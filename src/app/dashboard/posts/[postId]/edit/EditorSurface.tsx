@@ -21,6 +21,7 @@ import { cleanTemplateName } from "@/lib/templates";
 import { useSiteTimezone } from "../../../SiteSettingsProvider";
 import { useMinWidth } from "../../../useMinWidth";
 import { ComfortPanel } from "./ComfortPanel";
+import { FindBar } from "./FindBar";
 import { PublishPanel } from "./PublishPanel";
 import { useRemoteSync, type PubInfo } from "./useRemoteSync";
 
@@ -62,6 +63,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
   const [panelOpen, setPanelOpen] = useState(false);
   const [comfortOpen, setComfortOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   const [focus, setFocus] = useState(readFocus); // ফোকাস মোড: প্রতি-ডিভাইস পছন্দ
   const [typing, setTyping] = useState(false);
   const focusRef = useRef(focus);
@@ -475,6 +477,16 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
               >
                 🧘 {focus ? bn.editor.focusOff : bn.editor.focusOn}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setFindOpen(true);
+                }}
+                className="min-h-11 whitespace-nowrap px-4 text-left"
+              >
+                {bn.editor.find.menu}
+              </button>
               <Link
                 href={`/dashboard/posts/${postId}/preview`}
                 onClick={flush}
@@ -550,6 +562,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
       )}
 
       <div className="editor-col">
+        {findOpen && <FindBar editor={editorRef.current} onClose={() => setFindOpen(false)} />}
         <textarea
           value={title}
           rows={1}

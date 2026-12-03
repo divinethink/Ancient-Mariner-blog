@@ -17,6 +17,7 @@ import { pasteToken, prepareImport } from "@/lib/pasteImages";
 import { ImagePickerSheet } from "./ImagePickerSheet";
 import { MediaImage } from "./mediaImageNode";
 import { TextAlign } from "./textAlign";
+import { FindReplace } from "./findReplace";
 import { ParaFocus } from "./paraFocus";
 import { useKeyboardInset } from "./useKeyboardInset";
 
@@ -54,6 +55,7 @@ export default function TiptapEditor({
         link: { openOnClick: false, autolink: false, isAllowedUri: (url: string) => isSafeHref(url) },
       }),
       ParaFocus,
+      FindReplace,
       MediaImage,
       TextAlign,
     ],
