@@ -64,6 +64,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
   const [comfortOpen, setComfortOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
+  const [findEditor, setFindEditor] = useState<Editor | null>(null); // FindBar-এর জন্য (render-এ ref পড়া নিষেধ)
   const [focus, setFocus] = useState(readFocus); // ফোকাস মোড: প্রতি-ডিভাইস পছন্দ
   const [typing, setTyping] = useState(false);
   const focusRef = useRef(focus);
@@ -199,6 +200,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
 
   const onEditor = useCallback((e: Editor | null) => {
     editorRef.current = e;
+    if (e) setFindEditor(e); // unmount-এ null করা হয় না (flush শেষ লেখা পড়ে) — তাই শুধু non-null
   }, []);
 
   const persist = useCallback(async () => {
@@ -562,7 +564,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
       )}
 
       <div className="editor-col">
-        {findOpen && <FindBar editor={editorRef.current} onClose={() => setFindOpen(false)} />}
+        {findOpen && <FindBar editor={findEditor} onClose={() => setFindOpen(false)} />}
         <textarea
           value={title}
           rows={1}
