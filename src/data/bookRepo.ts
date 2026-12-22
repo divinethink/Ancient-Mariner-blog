@@ -12,6 +12,7 @@ export const BookAuthorSchema = z.string().trim().max(BOOK_AUTHOR_MAX);
 export const CoverIdSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 export const BookNoteSchema = z.string().trim().max(BOOK_NOTE_MAX);
 export const BookCategorySchema = z.string().trim().max(BOOK_CATEGORY_MAX);
+export const BookPrioritySchema = z.number().int().min(1).max(3);
 const DaySchema = z.string().refine(isDayKey);
 
 export const BookSchema = z.object({
@@ -24,6 +25,8 @@ export const BookSchema = z.object({
   category: z.string().default("").catch(""), // পুরনো doc-এ নেই = ক্যাটাগরি-হীন
   owned: z.boolean().default(false).catch(false), // 'সংগ্রহে আছে'
   upNext: z.number().int().optional().catch(undefined), // 'এরপর পড়ব' সারির ক্রম
+  priority: z.number().int().min(1).max(3).optional().catch(undefined), // ১–৩ তারকা; নেই = দেওয়া হয়নি
+  summary: z.boolean().default(false).catch(false), // সামারি পড়লেই হবে
   startDay: DaySchema.optional().catch(undefined),
   endDay: DaySchema.optional().catch(undefined),
   ownerUid: z.string().min(1),
@@ -50,6 +53,8 @@ export type CreateBookInput = {
   coverMediaId?: string;
   status: BookStatus;
   category?: string;
+  priority?: number;
+  summary?: boolean;
   startDay?: string;
   endDay?: string;
 };
@@ -63,12 +68,18 @@ export type BookPatch = {
   coverMediaId?: string | null;
   category?: string;
   owned?: boolean;
+  /** null = তারকা সরানো */
+  priority?: number | null;
+  summary?: boolean;
   /** null = সারি থেকে সরানো */
   upNext?: number | null;
   startDay?: string;
   /** null = শেষের তারিখ মোছা */
   endDay?: string | null;
 };
+
+/** তালিকা থেকে বিদ্যমান বইয়ে তারকা/সামারি বসানো */
+export type BookMarks = { id: string; note: string; priority?: number; summary?: boolean };
 
 export class BookNotFoundError extends Error {
   constructor(public readonly id: string) {
@@ -86,6 +97,8 @@ export interface BookRepo {
   createMany(inputs: readonly CreateBookInput[]): Promise<void>;
   /** অনেক বইয়ের ক্যাটাগরি একসাথে বদল ("" = ক্যাটাগরি সরানো); বই মোছা হয় না */
   setCategory(ids: readonly string[], category: string): Promise<void>;
+  /** বিদ্যমান বইয়ে তারকা/সামারি একসাথে বসানো */
+  setMarks(rows: readonly BookMarks[]): Promise<void>;
   /** idempotent (একই মান দ্বিতীয়বার দিলে ফল একই) */
   update(id: string, patch: BookPatch): Promise<BookWithId>;
   /** না থাকলেও সফল */

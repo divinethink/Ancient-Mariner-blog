@@ -10,6 +10,7 @@ import { dayKey } from "@/lib/datetime";
 import type { BookStatus } from "@/lib/enums";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AddToggle } from "@/components/ui/AddToggle";
+import { Segmented } from "@/components/ui/Segmented";
 import { StatusCards, type StatusCardOption } from "@/components/ui/StatusCards";
 import { useSiteTimezone } from "../SiteSettingsProvider";
 import { BookCard } from "./BookCard";
@@ -19,6 +20,8 @@ import { CategoryTools } from "./CategoryTools";
 import { bnNum, field, pill } from "./shared";
 
 const PAGE = 30;
+/** "" = সব; "1"–"3" = তারকা; "s" = সামারি */
+type Mark = "" | "1" | "2" | "3" | "s";
 type Undo = { id: string; text: string; patch: BookPatch };
 
 /** পড়ার তাক: উইশলিস্ট, ক্যাটাগরি, টিক, 'এরপর পড়ব', খোঁজ। নতুন বই সবসময় private */
@@ -30,7 +33,8 @@ export function ShelfView() {
   const [status, setStatus] = useState<BookStatus>("wishlist");
   const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<BookSort>("recent");
+  const [mark, setMark] = useState<Mark>("");
+  const [sort, setSort] = useState<BookSort>("priority");
   const [limit, setLimit] = useState(PAGE);
   const [form, setForm] = useState<"none" | "one" | "bulk">("none");
   const [busy, setBusy] = useState(false);
@@ -67,11 +71,14 @@ export function ShelfView() {
   const stats = categoryStats(all);
   const known = stats.map((c) => c.name);
   const activeCategory = known.includes(category) ? category : "";
-  const inCategory = activeCategory ? all.filter((b) => b.category === activeCategory) : all;
+  const categoryBooks = activeCategory ? all.filter((b) => b.category === activeCategory) : all;
+  const hasMarks = all.some((b) => b.priority !== undefined || b.summary);
+  const activeMark: Mark = hasMarks ? mark : "";
+  const inCategory = activeMark ? categoryBooks.filter((b) => (activeMark === "s" ? b.summary : b.priority === Number(activeMark))) : categoryBooks;
   const counts = countByStatus(inCategory);
   const searching = query.trim() !== "";
   const matched = searching ? inCategory.filter((b) => matchesBook(b, query)) : inCategory.filter((b) => b.status === status);
-  const sorted = status === "finished" && !searching && sort === "recent" ? sortFinished(matched) : sortBooks(matched, sort);
+  const sorted = status === "finished" && !searching && (sort === "recent" || sort === "priority") ? sortFinished(matched) : sortBooks(matched, sort);
   const queue = upNextQueue(all);
   const options: StatusCardOption<BookStatus>[] = (["wishlist", "reading", "finished", "paused"] as const).map((s) => ({
     value: s,
@@ -155,10 +162,10 @@ export function ShelfView() {
   /** "" = ক্যাটাগরি সরানো; অন্য বিদ্যমান নাম দিলে দুটো মিলে যায় */
   const renameCategory = (name: string) =>
     run(async () => {
-      await (await getBookRepo()).setCategory(inCategory.map((b) => b.id), name);
+      await (await getBookRepo()).setCategory(categoryBooks.map((b) => b.id), name);
       setItems((p) => p?.map((b) => (b.category === activeCategory ? { ...b, category: name } : b)));
       setCategory(name);
-      return inCategory.some((b) => b.visibility === "public");
+      return categoryBooks.some((b) => b.visibility === "public");
     });
 
   const chooseCategory = (c: string) => {
@@ -201,6 +208,7 @@ export function ShelfView() {
           <input type="search" value={query} placeholder={bn.shelf.searchPlaceholder} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} className={field} />
         </label>
         <select aria-label={bn.shelf.sortLabel} value={sort} onChange={(e) => setSort(e.target.value as BookSort)} className="min-h-11 rounded-xl border border-line bg-surface px-2 text-sm">
+          <option value="priority">{bn.shelf.sortPriority}</option>
           <option value="recent">{bn.shelf.sortRecent}</option>
           <option value="title">{bn.shelf.sortTitle}</option>
           <option value="author">{bn.shelf.sortAuthor}</option>
@@ -214,7 +222,25 @@ export function ShelfView() {
         </div>
       )}
 
-      {activeCategory && <CategoryTools key={activeCategory} name={activeCategory} count={inCategory.length} busy={busy} onChange={renameCategory} />}
+      {hasMarks && (
+        <div className="mt-3">
+          <Segmented
+            label={bn.shelf.markFilterLabel}
+            compact
+            value={activeMark}
+            options={[
+              { value: "", label: bn.shelf.allCategories },
+              { value: "3", label: "★★★" },
+              { value: "2", label: "★★" },
+              { value: "1", label: "★" },
+              { value: "s", label: bn.shelf.summary },
+            ]}
+            onChange={(v) => { setMark(v); setLimit(PAGE); }}
+          />
+        </div>
+      )}
+
+      {activeCategory && <CategoryTools key={activeCategory} name={activeCategory} count={categoryBooks.length} busy={busy} onChange={renameCategory} />}
 
       <div className="mt-4">
         {form === "one" && (
@@ -232,7 +258,11 @@ export function ShelfView() {
           <BulkAdd
             books={all}
             onCancel={() => setForm("none")}
-            onAdded={(n) => { setForm("none"); setStatus("wishlist"); setCategory(""); setVersion((v) => v + 1); setMessage({ error: false, text: bn.shelf.bulkDone(bnNum(n)) }); }}
+            onAdded={(n, marked) => {
+              setForm("none"); setStatus("wishlist"); setCategory(""); setMark(""); setVersion((v) => v + 1);
+              setMessage({ error: false, text: [n > 0 && bn.shelf.bulkDone(bnNum(n)), marked > 0 && bn.shelf.bulkMarked(bnNum(marked))].filter(Boolean).join(" ") });
+              if (marked > 0 && all.some((b) => b.visibility === "public")) void triggerSiteRebuild();
+            }}
           />
         )}
         {form === "none" && items !== undefined && !failed && (
@@ -246,7 +276,7 @@ export function ShelfView() {
       {failed && <p role="alert" className="mt-4 text-accent-text">{bn.shelf.loadFailed}</p>}
       {message && <p role={message.error ? "alert" : "status"} className={`mt-4 ${message.error ? "text-accent-text" : "text-muted"}`}>{message.text}</p>}
 
-      {status === "wishlist" && !searching && !activeCategory && queue.length > 0 && (
+      {status === "wishlist" && !searching && !activeCategory && !activeMark && queue.length > 0 && (
         <section aria-label={bn.shelf.upNextTitle} className="mt-4 rounded-2xl border border-btn-bg bg-surface p-3">
           <h2 className="mb-1 font-serif text-lg font-bold">⭐ {bn.shelf.upNextTitle}</h2>
           <ol>

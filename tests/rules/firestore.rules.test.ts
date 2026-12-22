@@ -562,6 +562,9 @@ describe("books (দিনলিপি-ঘ)", () => {
     await assertSucceeds(setDoc(doc(owner(), "books", "b1"), book()));
     await assertSucceeds(updateDoc(doc(owner(), "books", "b1"), { status: "finished", endDay: "2026-10-22" }));
     await assertSucceeds(setDoc(doc(owner(), "books", "b4"), book({ status: "paused", category: "ইতিহাস" })));
+    await assertSucceeds(setDoc(doc(owner(), "books", "b5"), book({ priority: 3, summary: true })));
+    await assertFails(setDoc(doc(owner(), "books", "b2"), book({ priority: 4 })));
+    await assertFails(setDoc(doc(owner(), "books", "b2"), book({ summary: "হ্যাঁ" })));
     await assertFails(setDoc(doc(owner(), "books", "b2"), book({ status: "dropped" })));
     await assertFails(setDoc(doc(owner(), "books", "b2"), book({ category: "ক".repeat(61) })));
     await assertFails(setDoc(doc(owner(), "books", "b2"), book({ visibility: "unlisted" })));

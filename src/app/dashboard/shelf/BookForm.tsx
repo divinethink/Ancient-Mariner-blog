@@ -9,6 +9,7 @@ import type { BookStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
 import { CoverPicker } from "../posts/[postId]/edit/CoverPicker";
 import { CategoryField } from "./CategoryField";
+import { MarkFields } from "./MarkFields";
 import { STATUS_LABEL, field, pill, primaryPill } from "./shared";
 
 type Props = {
@@ -26,6 +27,8 @@ export function BookForm({ status, category: initialCategory, today, known, book
   const [author, setAuthor] = useState("");
   const [category, setCategory] = useState(initialCategory);
   const [desc, setDesc] = useState("");
+  const [priority, setPriority] = useState(0);
+  const [summary, setSummary] = useState(false);
   const [cover, setCover] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -55,6 +58,8 @@ export function BookForm({ status, category: initialCategory, today, known, book
         author,
         note: desc,
         category: cleanCategory(category),
+        ...(priority ? { priority } : {}),
+        summary,
         ...(cover ? { coverMediaId: cover } : {}),
         status,
         ...(status === "reading" ? { startDay: today } : {}),
@@ -79,6 +84,7 @@ export function BookForm({ status, category: initialCategory, today, known, book
         <input value={author} maxLength={BOOK_AUTHOR_MAX} onChange={(e) => setAuthor(e.target.value)} className={`${field} mt-1`} />
       </label>
       <CategoryField value={category} known={known} onChange={setCategory} />
+      <MarkFields priority={priority} summary={summary} onPriority={setPriority} onSummary={setSummary} />
       <label className="block text-sm">
         {bn.shelf.descLabel}
         <textarea value={desc} maxLength={BOOK_NOTE_MAX} rows={3} onChange={(e) => setDesc(e.target.value)} className={`${field} mt-1 font-serif`} />

@@ -72,8 +72,10 @@ export function matchesBook(b: { title: string; author: string; category: string
   return foldText(query).split(" ").every((w) => hay.includes(w));
 }
 
-export type BookSort = "recent" | "title" | "author";
-export function sortBooks<T extends { title: string; author: string; createdAt: Date }>(books: readonly T[], by: BookSort): T[] {
+export type BookSort = "priority" | "recent" | "title" | "author";
+export function sortBooks<T extends { title: string; author: string; createdAt: Date; priority?: number | undefined }>(books: readonly T[], by: BookSort): T[] {
+  // তারকা বেশি আগে; তারকা-হীন শেষে; সমান হলে যেভাবে এসেছে
+  if (by === "priority") return [...books].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
   if (by === "recent") return [...books].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   return [...books].sort((a, b) => a[by].localeCompare(b[by], "bn") || a.title.localeCompare(b.title, "bn"));
 }
@@ -83,10 +85,28 @@ export function upNextQueue<T extends { status: string; upNext?: number | undefi
   return books.filter((b) => b.status === "wishlist" && b.upNext !== undefined).sort((a, b) => (a.upNext ?? 0) - (b.upNext ?? 0));
 }
 
-export type ListedBook = { title: string; author: string; category: string; note: string };
+export type ListedBook = { title: string; author: string; category: string; note: string; priority?: number; summary?: boolean };
+
+/** নাম/লেখকের শেষের `***` (বা ★) ও `(সামারি)` আলাদা করা */
+function takeMarks(text: string): { rest: string; priority: number; summary: boolean } {
+  let rest = text.trim();
+  let priority = 0;
+  let summary = false;
+  for (;;) {
+    const m = /\s*(?:\(\s*সামারি\s*\)|(\*{1,3}|★{1,3}))$/.exec(rest);
+    if (!m) return { rest, priority, summary };
+    if (m[1]) priority = m[1].length;
+    else summary = true;
+    rest = rest.slice(0, m.index);
+  }
+}
+
+/** আগের আমদানিতে নোটে বসা তারকা/সামারি-লেখা সরানো (ফিল্ডে তোলার পর) */
+export const stripMarkNote = (note: string): string =>
+  note.split(";").map((s) => s.trim()).filter((s) => s && !/^অগ্রাধিকার: ★{1,3}$/.test(s) && s !== "সামারি পড়লেই হবে").join("; ");
 
 /**
- * পেস্ট-করা তালিকা → বই। `## ক্যাটাগরি` (বা শেষে ':') = ক্যাটাগরি; বাকি প্রতি লাইন = `নাম — লেখক | নোট`।
+ * পেস্ট-করা তালিকা → বই। `## ক্যাটাগরি` (বা শেষে ':') = ক্যাটাগরি; বাকি প্রতি লাইন = `নাম — লেখক *** (সামারি) | নোট`।
  * লাইনের শুরুর ক্রমিক/বুলেট বাদ। সাধারণ হাইফেনে ভাগ হয় না (বইয়ের নামে থাকে)।
  */
 export function parseBookList(text: string): { books: ListedBook[]; tooLong: number } {
@@ -101,13 +121,14 @@ export function parseBookList(text: string): { books: ListedBook[]; tooLong: num
       continue;
     }
     const [main = "", ...rest] = line.replace(/^(?:[-*•]\s+|[0-9০-৯]+[.)।]\s+)/, "").split("|");
-    const [title = "", ...authors] = main.split(/\s+[—–]\s+/);
+    const marks = takeMarks(main);
+    const [title = "", ...authors] = marks.rest.split(/\s+[—–]\s+/);
     const t = title.trim();
     const author = authors.join(" — ").trim();
     const note = rest.join("|").trim();
     if (!t) continue;
     if (t.length > BOOK_TITLE_MAX || author.length > BOOK_AUTHOR_MAX || note.length > BOOK_NOTE_MAX) tooLong += 1;
-    else books.push({ title: t, author, category, note });
+    else books.push({ title: t, author, category, note, ...(marks.priority ? { priority: marks.priority } : {}), ...(marks.summary ? { summary: true } : {}) });
   }
   return { books, tooLong };
 }

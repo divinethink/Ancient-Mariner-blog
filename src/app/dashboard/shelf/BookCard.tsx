@@ -10,6 +10,7 @@ import type { BookStatus } from "@/lib/enums";
 import { ConfirmButton } from "../ConfirmButton";
 import { CoverPicker } from "../posts/[postId]/edit/CoverPicker";
 import { CategoryField } from "./CategoryField";
+import { MarkFields } from "./MarkFields";
 import { STATUS_LABEL, field, pill, primaryPill } from "./shared";
 
 const dayText = (k: string) => {
@@ -55,6 +56,12 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
             <span className="block break-words font-serif text-lg font-bold leading-snug">{b.title}</span>
             {b.author && <span className="block break-words text-sm text-muted">{b.author}</span>}
             <span className="mt-1 flex flex-wrap gap-1">
+              {b.priority && (
+                <span className={`${chip} text-accent-text`} aria-label={`${bn.shelf.priorityLabel}: ${b.priority.toLocaleString("bn-BD")}`} role="img">
+                  {"★".repeat(b.priority)}
+                </span>
+              )}
+              {b.summary && <span className={chip}>{bn.shelf.summary}</span>}
               {showStatus && <span className={chip}>{STATUS_LABEL[b.status]}</span>}
               {b.category && <span className={chip}>{b.category}</span>}
               {b.owned && <span className={chip}>📗 {bn.shelf.owned}</span>}
@@ -119,6 +126,8 @@ function EditForm({ book, known, onSave, onClose }: { book: BookWithId; known: r
   const [author, setAuthor] = useState(book.author);
   const [category, setCategory] = useState(book.category);
   const [note, setNote] = useState(book.note);
+  const [priority, setPriority] = useState(book.priority ?? 0);
+  const [summary, setSummary] = useState(book.summary);
   const [busy, setBusy] = useState(false);
   const [needTitle, setNeedTitle] = useState(false);
 
@@ -129,7 +138,7 @@ function EditForm({ book, known, onSave, onClose }: { book: BookWithId; known: r
       return;
     }
     setBusy(true);
-    if (await onSave({ title, author, category: cleanCategory(category), note })) onClose();
+    if (await onSave({ title, author, category: cleanCategory(category), note, priority: priority || null, summary })) onClose();
     else setBusy(false); // ব্যর্থ হলে লেখা ফর্মেই থাকে
   }
 
@@ -144,6 +153,7 @@ function EditForm({ book, known, onSave, onClose }: { book: BookWithId; known: r
         <input value={author} maxLength={BOOK_AUTHOR_MAX} onChange={(e) => setAuthor(e.target.value)} className={`${field} mt-1`} />
       </label>
       <CategoryField value={category} known={known} onChange={setCategory} />
+      <MarkFields priority={priority} summary={summary} onPriority={setPriority} onSummary={setSummary} />
       <label className="block text-sm">
         {bn.shelf.noteLabel}
         <textarea value={note} maxLength={BOOK_NOTE_MAX} rows={4} onChange={(e) => setNote(e.target.value)} className={`${field} mt-1 font-serif`} />

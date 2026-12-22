@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookKey, categoryStats, countByStatus, finishedInYear, isDayKey, matchesBook, parseBookList, publicShelf, sortFinished, upNextQueue } from "./books";
+import { bookKey, categoryStats, countByStatus, finishedInYear, isDayKey, matchesBook, parseBookList, publicShelf, sortFinished, stripMarkNote, upNextQueue } from "./books";
 
 describe("books", () => {
   const b = [
@@ -63,5 +63,17 @@ describe("books: তালিকা ও বাছাই", () => {
     expect(categoryStats([{ status: "finished", category: "দর্শন" }, { status: "wishlist", category: "দর্শন" }, { status: "wishlist", category: "" }])).toEqual([{ name: "দর্শন", total: 2, finished: 1 }]);
     const q = upNextQueue([{ status: "wishlist", upNext: 2 }, { status: "reading", upNext: 1 }, { status: "wishlist" }, { status: "wishlist", upNext: 1 }]);
     expect(q.map((x) => x.upNext)).toEqual([1, 2]);
+  });
+});
+
+describe("books: তারকা ও সামারি", () => {
+  it("তালিকা থেকে আলাদা ফিল্ডে", () => {
+    const r = parseBookList("ক — খ ***\nগ — ঘ (সামারি) | টীকা\nচ — ছ **");
+    expect(r.books.map((b) => [b.author, b.priority, b.summary, b.note])).toEqual([["খ", 3, undefined, ""], ["ঘ", undefined, true, "টীকা"], ["ছ", 2, undefined, ""]]);
+  });
+  it("নোট থেকে পুরনো চিহ্ন সরে, বাকিটা থাকে", () => {
+    expect(stripMarkNote("অগ্রাধিকার: ★★; রেফারেন্স")).toBe("রেফারেন্স");
+    expect(stripMarkNote("সামারি পড়লেই হবে")).toBe("");
+    expect(stripMarkNote("নিজের নোট; আরও")).toBe("নিজের নোট; আরও");
   });
 });

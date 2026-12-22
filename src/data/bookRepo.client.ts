@@ -4,9 +4,11 @@ import {
   BOOK_SCHEMA_VERSION,
   BookAuthorSchema,
   BookCategorySchema,
+  type BookMarks,
   BookNoteSchema,
   BookNotFoundError,
   BookTitleSchema,
+  BookPrioritySchema as Priority,
   CoverIdSchema,
   parseBook,
   type BookPatch,
@@ -43,6 +45,8 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
       visibility: "private",
       note: input.note === undefined ? "" : BookNoteSchema.parse(input.note),
       ...(input.category ? { category: BookCategorySchema.parse(input.category) } : {}),
+      ...(input.priority ? { priority: Priority.parse(input.priority) } : {}),
+      ...(input.summary ? { summary: true } : {}),
       ...(input.coverMediaId ? { coverMediaId: CoverIdSchema.parse(input.coverMediaId) } : {}),
       ...(startDay ? { startDay } : {}),
       ...(endDay ? { endDay } : {}),
@@ -63,6 +67,18 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
     const value = BookCategorySchema.parse(category);
     const batch = writeBatch(db); // BOOK_LIST_MAX (৫০০) = এক batch-এর সীমা
     for (const id of ids) batch.update(ref(id), { category: value, updatedAt: serverTimestamp() });
+    await batch.commit();
+  }
+
+  async function setMarks(rows: readonly BookMarks[]): Promise<void> {
+    const batch = writeBatch(db);
+    for (const r of rows)
+      batch.update(ref(r.id), {
+        note: BookNoteSchema.parse(r.note),
+        ...(r.priority ? { priority: Priority.parse(r.priority) } : {}),
+        ...(r.summary ? { summary: true } : {}),
+        updatedAt: serverTimestamp(),
+      });
     await batch.commit();
   }
 
@@ -101,6 +117,8 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
       ...(patch.coverMediaId !== undefined ? { coverMediaId: patch.coverMediaId === null ? deleteField() : CoverIdSchema.parse(patch.coverMediaId) } : {}),
       ...(patch.category !== undefined ? { category: BookCategorySchema.parse(patch.category) } : {}),
       ...(patch.owned !== undefined ? { owned: patch.owned } : {}),
+      ...(patch.priority !== undefined ? { priority: patch.priority === null ? deleteField() : Priority.parse(patch.priority) } : {}),
+      ...(patch.summary !== undefined ? { summary: patch.summary } : {}),
       ...(patch.upNext !== undefined ? { upNext: patch.upNext === null ? deleteField() : patch.upNext } : {}),
       ...(startDay ? { startDay } : {}),
       ...(endDay ? { endDay } : {}),
@@ -113,5 +131,5 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
     await deleteDoc(ref(id));
   }
 
-  return { list, create, createMany, setCategory, update, delete: del };
+  return { list, create, createMany, setCategory, setMarks, update, delete: del };
 }
