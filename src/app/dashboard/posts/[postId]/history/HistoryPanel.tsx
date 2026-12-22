@@ -196,7 +196,7 @@ export function HistoryPanel({ postId, chapterOf }: { postId: string; chapterOf?
               </p>
               <ConfirmButton
                 label={h.restore}
-                question={h.confirmRestore}
+                question={h.confirmRestore} yesLabel={bn.shelf.yes}
                 onConfirm={() => void restore(r.id)}
                 disabled={busy || state.blocked}
                 className={ghost}

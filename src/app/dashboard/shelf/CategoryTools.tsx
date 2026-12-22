@@ -30,7 +30,7 @@ export function CategoryTools({ name, count, busy, onChange }: Props) {
         <button type="button" disabled={busy || !next || next === name} onClick={() => void onChange(next)} className={`${primaryPill} disabled:opacity-60`}>
           {bn.shelf.editSave}
         </button>
-        <ConfirmButton label={bn.shelf.categoryRemove} question={bn.shelf.categoryRemoveQ(bnNum(count))} disabled={busy} onConfirm={() => void onChange("")} className={pill} />
+        <ConfirmButton label={bn.shelf.categoryRemove} question={bn.shelf.categoryRemoveQ(bnNum(count))} yesLabel={bn.shelf.yes} disabled={busy} onConfirm={() => void onChange("")} className={pill} />
         <button type="button" onClick={() => setOpen(false)} className={pill}>{bn.ideas.cancel}</button>
       </div>
     </div>

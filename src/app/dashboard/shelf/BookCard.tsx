@@ -15,6 +15,11 @@ import { MarkFields } from "./MarkFields";
 import { Stars } from "./Stars";
 import { STATUS_LABEL, field, pill, primaryPill } from "./shared";
 
+const mainBtn = "flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-btn-bg px-4 text-base font-semibold text-btn-tx shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)] transition-transform active:scale-[.98] disabled:opacity-60 motion-reduce:transition-none";
+const softBtn = "min-h-11 rounded-2xl bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))] px-3 text-sm font-medium transition-transform active:scale-[.98] disabled:opacity-60 motion-reduce:transition-none";
+const tile = "flex min-w-0 flex-col items-center gap-1.5 text-center text-xs leading-tight text-muted disabled:opacity-60";
+const tileIcon = "flex size-12 items-center justify-center rounded-2xl border border-line bg-bg text-text shadow-sm";
+
 const dayText = (k: string) => {
   const n = (s: string) => Number(s).toLocaleString("bn-BD", { useGrouping: false });
   return `${n(k.slice(8, 10))} ${bn.diary.months[Number(k.slice(5, 7)) - 1]} ${n(k.slice(0, 4))}`;
@@ -95,36 +100,66 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
           {editing ? (
             <EditForm book={b} known={known} onSave={onSave} onClose={() => setEditing(false)} />
           ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              {done && (
-                <button type="button" disabled={busy} onClick={onReview} className={primaryPill}>★ {bn.shelf.reviewTitle}</button>
-              )}
-              {b.status !== "reading" && (
-                <button type="button" disabled={busy} onClick={() => onStatus("reading")} className={done ? pill : primaryPill}>
-                  {done ? bn.shelf.backToReading : bn.shelf.startReading}
+            <div className="space-y-2.5">
+              {done ? (
+                <button type="button" disabled={busy} onClick={onReview} className={mainBtn}>★ {bn.shelf.reviewTitle}</button>
+              ) : b.status === "reading" ? (
+                <button type="button" disabled={busy} onClick={() => onStatus("finished")} className={mainBtn}>
+                  <Icon name="check" size={18} strokeWidth={2.6} />
+                  {bn.shelf.markFinished}
                 </button>
-              )}
-              {b.status === "reading" && (
-                <>
-                  <button type="button" disabled={busy} onClick={() => onStatus("finished")} className={primaryPill}>{bn.shelf.markFinished}</button>
-                  <button type="button" disabled={busy} onClick={() => onStatus("paused")} className={pill}>{bn.shelf.pause}</button>
-                </>
-              )}
-              {b.status !== "wishlist" && <button type="button" disabled={busy} onClick={() => onStatus("wishlist")} className={pill}>{bn.shelf.moveToWishlist}</button>}
-              {b.status === "wishlist" && (
-                <button type="button" disabled={busy} onClick={onToggleQueue} className={pill}>
-                  {b.upNext === undefined ? bn.shelf.upNextAdd : bn.shelf.upNextRemove}
-                </button>
-              )}
-              <button type="button" disabled={busy} onClick={() => void onSave({ owned: !b.owned })} className={pill}>{b.owned ? bn.shelf.unmarkOwned : bn.shelf.markOwned}</button>
-              <button type="button" onClick={() => setEditing(true)} className={pill}>✎ {bn.shelf.edit}</button>
-              <button type="button" onClick={() => setCoverOpen(!coverOpen)} className={pill}>{bn.shelf.coverBtn}</button>
-              {isPub ? (
-                <button type="button" disabled={busy} onClick={() => void onSave({ visibility: "private" })} className={pill}>{bn.shelf.makePrivate}</button>
               ) : (
-                <ConfirmButton label={bn.shelf.makePublic} question={bn.shelf.makePublicQ} disabled={busy} onConfirm={() => void onSave({ visibility: "public" })} className={pill} />
+                <button type="button" disabled={busy} onClick={() => onStatus("reading")} className={mainBtn}>
+                  <Icon name="library" size={18} />
+                  {bn.shelf.startReading}
+                </button>
               )}
-              <ConfirmButton label={bn.shelf.remove} question={bn.shelf.removeQ} disabled={busy} onConfirm={onDelete} className={pill} />
+
+              <div className="grid grid-cols-2 gap-2 [&>:only-child]:col-span-2">
+                {done && <button type="button" disabled={busy} onClick={() => onStatus("reading")} className={softBtn}>{bn.shelf.backToReading}</button>}
+                {b.status === "reading" && <button type="button" disabled={busy} onClick={() => onStatus("paused")} className={softBtn}>⏸ {bn.shelf.pause}</button>}
+                {b.status !== "wishlist" && <button type="button" disabled={busy} onClick={() => onStatus("wishlist")} className={softBtn}>{bn.shelf.moveToWishlist}</button>}
+                {b.status === "wishlist" && (
+                  <button type="button" disabled={busy} onClick={onToggleQueue} className={softBtn}>
+                    {b.upNext === undefined ? bn.shelf.upNextAdd : bn.shelf.upNextRemove}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-4 gap-2 border-t border-line pt-3">
+                <button type="button" aria-pressed={b.owned} aria-label={b.owned ? bn.shelf.unmarkOwned : bn.shelf.ownedShort} disabled={busy} onClick={() => void onSave({ owned: !b.owned })} className={tile}>
+                  <span className={`${tileIcon} ${b.owned ? "bg-btn-bg text-btn-tx" : ""}`}><Icon name={b.owned ? "check" : "bookmark"} size={20} /></span>
+                  {bn.shelf.ownedShort}
+                </button>
+                <button type="button" onClick={() => setEditing(true)} className={tile}>
+                  <span className={tileIcon}><Icon name="edit" size={20} /></span>
+                  {bn.shelf.edit}
+                </button>
+                <button type="button" aria-expanded={coverOpen} onClick={() => setCoverOpen(!coverOpen)} className={tile}>
+                  <span className={tileIcon}><Icon name="image" size={20} /></span>
+                  {bn.shelf.coverBtn}
+                </button>
+                {isPub ? (
+                  <button type="button" disabled={busy} onClick={() => void onSave({ visibility: "private" })} className={tile}>
+                    <span className={tileIcon}><Icon name="lock" size={20} /></span>
+                    {bn.shelf.privateShort}
+                  </button>
+                ) : (
+                  <ConfirmButton
+                    label={<><span className={tileIcon}><Icon name="globe" size={20} /></span>{bn.shelf.publicShort}</>}
+                    question={bn.shelf.makePublicQ}
+                    yesLabel={bn.shelf.yes}
+                    disabled={busy}
+                    onConfirm={() => void onSave({ visibility: "public" })}
+                    className={tile}
+                    askClassName="col-span-full justify-center rounded-2xl border border-line p-3"
+                  />
+                )}
+              </div>
+
+              <div className="flex justify-center">
+                <ConfirmButton label={bn.shelf.remove} question={bn.shelf.removeQ} disabled={busy} onConfirm={onDelete} className="min-h-11 px-4 text-sm text-muted underline underline-offset-4" askClassName="justify-center" />
+              </div>
             </div>
           )}
           {coverOpen && <CoverPicker value={b.coverMediaId ?? null} disabled={busy} shape="square" labels={bn.shelf.cover} onChange={(id) => void onSave({ coverMediaId: id })} />}

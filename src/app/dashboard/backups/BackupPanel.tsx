@@ -112,7 +112,7 @@ export function BackupPanel() {
       {phase === "ready" && (
         <ConfirmButton
           label={bn.backup.startBtn}
-          question={bn.backup.confirm(total)}
+          question={bn.backup.confirm(total)} yesLabel={bn.shelf.yes}
           onConfirm={() => void run()}
           className={btn}
         />

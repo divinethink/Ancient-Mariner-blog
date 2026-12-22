@@ -652,7 +652,7 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
         </button>
         <ConfirmButton
           label={t.resetLabel}
-          question={t.resetQuestion}
+          question={t.resetQuestion} yesLabel={bn.shelf.yes}
           disabled={busy || isDefaultAll}
           className={pill}
           onConfirm={() => {

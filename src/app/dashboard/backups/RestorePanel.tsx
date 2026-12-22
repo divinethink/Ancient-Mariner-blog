@@ -157,7 +157,7 @@ export function RestorePanel() {
           ) : (
             <ConfirmButton
               label={t.startMissing}
-              question={t.confirmMissing(plan.add)}
+              question={t.confirmMissing(plan.add)} yesLabel={bn.shelf.yes}
               onConfirm={() => void run(false)}
               className={btn}
             />
@@ -168,7 +168,7 @@ export function RestorePanel() {
               <p className="my-2 text-sm text-accent-text">{t.advancedWarn}</p>
               <ConfirmButton
                 label={t.startOverwrite}
-                question={t.confirmOverwrite(plan.existing)}
+                question={t.confirmOverwrite(plan.existing)} yesLabel={bn.shelf.yes}
                 onConfirm={() => void run(true)}
                 className="min-h-11 rounded-full border border-line px-5"
               />
