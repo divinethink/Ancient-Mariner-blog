@@ -429,6 +429,15 @@ main:has(.dash-shell) {
 .dpage .dfoot { padding: 6px var(--dpr) 12px var(--dpl); font-size: 0.8em; line-height: 1.5; opacity: 0.85; }
 .dpage a { color: inherit; }
 .dpage .dfoot a { text-decoration: underline; }
+/* 'আরও পড়ুন': চাপার মতো পিল-বোতাম; রং থিমের কালি থেকে, তাই সব থিমে মানায় */
+.dmore, .dpage .dfoot a.dmore {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px;
+  border: 1.5px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 999px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-weight: 700; white-space: nowrap; text-decoration: none;
+}
+.dmore:active { background: color-mix(in srgb, currentColor 22%, transparent); transform: scale(0.97); }
+.dmore:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 /* ───── নতুন গড়ন (data-dlayout): band · frame · line · book · week ───── */
 .dpage[data-dlayout] {
@@ -670,3 +679,8 @@ main:has(.dash-shell) {
 .dpage .reading figure.reading-figure img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 0; border-radius: 0; box-shadow: none; }
 .dpage .reading figure.reading-figure figcaption { margin: 0; padding: 3px 2px 0; font-size: 0.72em; line-height: 1.3; color: #555; text-align: center; }
 .dpage .dfoot .dshare { color: inherit; background: transparent; opacity: 0.9; }
+
+/* সব বোতামে চাপের সাড়া: চাপ ধরে থাকলে একটু ছোট ও হালকা হয় */
+button:not(:disabled) { transition: scale 0.1s ease, opacity 0.1s ease; }
+button:not(:disabled):not([tabindex="-1"]):active { scale: 0.95; opacity: 0.75; }
+@media (prefers-reduced-motion: reduce) { button:not(:disabled):not([tabindex="-1"]):active { scale: 1; } }

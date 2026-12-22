@@ -11,6 +11,7 @@ import { goalStore } from "@/data/goalStore";
 import { triggerSiteRebuild } from "@/data/rebuildClient";
 import { snapshotOnPublish } from "@/data/revisionHooks";
 import { getTemplateRepo } from "@/data/templateRepo.wire";
+import { Icon } from "@/components/icons";
 import { bn } from "@/i18n/bn";
 import { dayKey } from "@/lib/datetime";
 import { collectMediaIds, countWords, docToText, makeExcerpt, sanitizeDoc, type DocNode } from "@/lib/editorDoc";
@@ -107,9 +108,17 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
   }, [note]);
   /** দিনলিপির "সেভ": লোকাল সেভ → সিঙ্ক; আগে থেকে প্রকাশিত (public) এন্ট্রির অপ্রকাশিত পরিবর্তন সরাসরি লাইভ (changeStatus-এর একই ক্রম); double-tap-এ দ্বিতীয়টা বাদ */
   const diaryBusy = useRef(false);
+  const [saveUi, setSaveUi] = useState<"idle" | "busy" | "done">("idle"); // সেভ বোতামের অবস্থা
+  useEffect(() => {
+    if (saveUi !== "done") return;
+    const id = setTimeout(() => setSaveUi("idle"), 1500);
+    return () => clearTimeout(id);
+  }, [saveUi]);
   async function saveDiary() {
     if (diaryBusy.current) return;
     diaryBusy.current = true;
+    setSaveUi("busy");
+    let ok = false;
     try {
       const goLive = pub.status === "published" && pub.hasUnpublished;
       await flushAsync();
@@ -126,9 +135,11 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
         await triggerSiteRebuild(); // ব্যর্থ হলেও সেভ সফল; সাইট পরের build-এ ঠিক হবে
       }
       setNote(bn.editor.diarySaved);
+      ok = true;
     } catch {
       setNote(bn.editor.status.failed);
     } finally {
+      setSaveUi(ok ? "done" : "idle");
       diaryBusy.current = false;
     }
   }
@@ -426,43 +437,58 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
             ? bn.editor.savedLocal
             : "";
 
+  const statusLine = (
+    <span role="status" aria-live="polite" className={data.diary ? "-mt-2 mb-2 block min-h-5 text-right text-xs text-muted" : "flex-1 text-sm text-muted"}>
+        {statusText}
+        {saveState === "failed" && <span className="text-accent-text"> {bn.editor.saveFailed}</span>}
+        {note && (
+      <p role="status" className="fixed inset-x-0 bottom-24 z-50 mx-auto w-fit rounded-full bg-btn-bg px-4 py-2 text-sm text-btn-tx shadow-lg">
+        {note}
+      </p>
+    )}
+    {status === "failed" && (
+          <button
+            type="button"
+            onClick={() => void engine?.syncNow().catch(() => undefined)}
+            className="min-h-11 text-accent-text underline"
+          >
+            {bn.editor.syncRetry}
+          </button>
+        )}
+        {pub.status === "published" && pub.hasUnpublished && (
+          <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-line px-2 py-0.5 text-xs">{bn.editor.unpublished}</span>
+        )}
+      </span>
+  );
+
   return (
     <div
       data-focus={focus ? "on" : "off"}
       style={{ paddingRight: inspector ? "24rem" : undefined, "--insp-w": inspector ? "24rem" : "0px" } as CSSProperties}
     >
-      <header className="chrome sticky top-0 z-20 -mx-6 mb-4 flex min-h-14 items-center gap-1 border-b border-line bg-bg/90 px-4 backdrop-blur sm:gap-3">
+      <header className="chrome sticky top-0 z-20 -mx-6 mb-4 flex min-h-16 items-center gap-1.5 border-b border-line bg-bg/90 px-3 backdrop-blur sm:gap-3">
         {backToSite ? (
           // সাধারণ <a>: পুরো-পেজ লোডে পাবলিক পেজের নিজের CSP/static HTML (ইচ্ছাকৃত)
-          <a href={backToSite} aria-label={bn.editor.backToSite} onClick={(e) => void onBack(e)} className="flex size-11 shrink-0 items-center justify-center text-xl">
+          <a href={backToSite} aria-label={bn.editor.backToSite} onClick={(e) => void onBack(e)} className="flex h-11 w-9 shrink-0 items-center justify-center text-xl">
             ←
           </a>
         ) : (
-          <Link href="/dashboard" aria-label={bn.editor.back} onClick={(e) => void onBack(e)} className="flex size-11 shrink-0 items-center justify-center text-xl">
+          <Link href="/dashboard" aria-label={bn.editor.back} onClick={(e) => void onBack(e)} className="flex h-11 w-9 shrink-0 items-center justify-center text-xl">
             ←
           </Link>
         )}
-        <span role="status" aria-live="polite" className="flex-1 text-sm text-muted">
-          {statusText}
-          {saveState === "failed" && <span className="text-accent-text"> {bn.editor.saveFailed}</span>}
-          {note && (
-        <p role="status" className="fixed inset-x-0 bottom-24 z-50 mx-auto w-fit rounded-full bg-btn-bg px-4 py-2 text-sm text-btn-tx shadow-lg">
-          {note}
-        </p>
-      )}
-      {status === "failed" && (
-            <button
-              type="button"
-              onClick={() => void engine?.syncNow().catch(() => undefined)}
-              className="min-h-11 text-accent-text underline"
-            >
-              {bn.editor.syncRetry}
-            </button>
-          )}
-          {pub.status === "published" && pub.hasUnpublished && (
-            <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-line px-2 py-0.5 text-xs">{bn.editor.unpublished}</span>
-          )}
-        </span>
+        {data.diary ? (
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-3">
+            <DiaryControls
+              postId={postId}
+              published={pub.status === "published"}
+              currentWords={async () => (await draftStore.loadDraft(postId))?.wordCount ?? words}
+              write={writeDiaryMeta}
+            />
+          </div>
+        ) : (
+          statusLine
+        )}
         <span className="hidden text-sm text-muted sm:inline">
           {words} {bn.editor.words}
         </span>
@@ -490,16 +516,26 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
           aria-label={bn.editor.comfort.open}
           aria-haspopup="dialog"
           onClick={() => setComfortOpen(true)}
-          className="min-h-11 min-w-11 rounded-full text-base font-semibold"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface shadow-sm font-serif text-base font-bold"
         >
           Aa
         </button>
         <button
           type="button"
           onClick={() => (data.diary ? void saveDiary() : setPanelOpen(true))}
-          className="min-h-11 rounded-full bg-btn-bg px-4 text-sm font-semibold text-btn-tx"
+          aria-busy={saveUi === "busy"}
+          aria-label={data.diary ? (saveUi === "done" ? bn.editor.diarySaved : bn.editor.diarySave) : undefined}
+          className={`inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-btn-bg text-sm font-semibold text-btn-tx shadow-md ring-1 ring-inset ring-white/20 ${data.diary ? "w-11" : "px-5"}`}
         >
-          {data.diary ? bn.editor.diarySave : bn.editor.publish}
+          {!data.diary ? (
+            bn.editor.publish
+          ) : saveUi === "busy" ? (
+            <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />
+          ) : saveUi === "done" ? (
+            <span aria-hidden className="text-lg leading-none">✓</span>
+          ) : (
+            <Icon name="check" size={22} strokeWidth={2.4} />
+          )}
         </button>
         <div ref={moreRef} className="relative">
           <button
@@ -507,9 +543,9 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
             aria-label={bn.editor.moreOpen}
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((o) => !o)}
-            className="min-h-11 min-w-11 rounded-full text-xl"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface shadow-sm"
           >
-            ⋯
+            <Icon name="more" strokeWidth={3} />
           </button>
           {moreOpen && (
             <div className="absolute right-0 top-11 z-30 flex flex-col rounded-xl border border-line bg-surface shadow">
@@ -575,6 +611,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
           )}
         </div>
       </header>
+      {data.diary && statusLine}
 
       {status === "failed" && (
         <p role="status" className="mb-3 text-sm text-muted">
@@ -609,14 +646,6 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
       )}
 
       <div className="editor-col">
-        {data.diary && (
-          <DiaryControls
-            postId={postId}
-            published={pub.status === "published"}
-            currentWords={async () => (await draftStore.loadDraft(postId))?.wordCount ?? words}
-            write={writeDiaryMeta}
-          />
-        )}
         {findOpen && <FindBar editor={findEditor} onClose={() => setFindOpen(false)} />}
         <textarea
           value={title}

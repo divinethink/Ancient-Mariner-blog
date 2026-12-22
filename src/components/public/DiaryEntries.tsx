@@ -29,7 +29,7 @@ export function DiaryEntries({ day, entries, preview = false, media, look, siteU
         const custom = e.title.trim() !== "" && e.title !== auto;
         const p = preview ? diaryPreview(e.body) : { body: e.body, truncated: false };
         const readMore = p.truncated ? (
-          <Link href={diaryDayPath(day)} prefetch={false} className="inline-flex min-h-11 items-center">
+          <Link href={diaryDayPath(day)} prefetch={false} className="dmore">
             {bn.public.readMore} →
           </Link>
         ) : undefined;
@@ -60,7 +60,7 @@ export function DiaryEntries({ day, entries, preview = false, media, look, siteU
               <PostBody body={p.body} media={resolveMediaMap(collectMediaIds(parseBody(p.body)), media)} />
             </div>
             {p.truncated && (
-              <Link href={diaryDayPath(day)} prefetch={false} className="mt-3 inline-flex min-h-11 items-center text-accent-text underline">
+              <Link href={diaryDayPath(day)} prefetch={false} className="dmore mt-3 text-accent-text">
                 {bn.public.readMore} →
               </Link>
             )}

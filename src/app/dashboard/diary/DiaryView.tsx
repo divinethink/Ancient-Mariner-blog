@@ -121,7 +121,11 @@ export function EntryList({
                   <span className="flex items-center justify-between gap-2">
                     <span className="flex flex-wrap items-center gap-x-3">
                       <span className="whitespace-nowrap">{bn.diary.words(bnNum(p.wordCount))}</span>
-                      {text.endsWith("…") && <span className="font-semibold">{bn.diary.readMore}</span>}
+                      {text.endsWith("…") && (
+                        <Link href={`/dashboard/posts/${p.id}/preview`} className="dmore">
+                          {bn.diary.readMore}
+                        </Link>
+                      )}
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
                       <button
