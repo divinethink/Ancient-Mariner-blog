@@ -1,6 +1,6 @@
 // পথ ক (owner-CSR): Firebase Web SDK + owner ID token; rules প্রযোজ্য (siteSettings: public-read, owner-write)।
 // শুধু dashboard থেকে dynamic import (public bundle-এ Firebase নয়)।
-import { doc, getDoc, runTransaction, serverTimestamp, type Firestore } from "firebase/firestore";
+import { doc, getDoc, runTransaction, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
 import {
   SiteSettingsInputSchema,
   parseSiteSettings,
@@ -15,6 +15,10 @@ export function createSiteSettingsRepoClient(db: Firestore, ownerUid: string): S
     async get(): Promise<SiteSettings> {
       const snap = await getDoc(ref);
       return parseSiteSettings(snap.exists() ? snap.data() : undefined);
+    },
+    async setReadingGoal(goal: number): Promise<void> {
+      const readingGoal = SiteSettingsInputSchema.shape.readingGoal.unwrap().parse(goal);
+      await setDoc(ref, { readingGoal, ownerUid, updatedAt: serverTimestamp() }, { merge: true });
     },
     async save(input: SiteSettings): Promise<SiteSettings> {
       const parsed = SiteSettingsInputSchema.parse(input);

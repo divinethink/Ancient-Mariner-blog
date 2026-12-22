@@ -5,6 +5,8 @@ export const BOOK_NOTE_MAX = 2000;
 export const BOOK_LIST_MAX = 500;
 export const BOOK_CATEGORY_MAX = 60;
 export const UP_NEXT_MAX = 5;
+export const BOOK_REVIEW_MAX = 500;
+export const READING_GOAL_MAX = 999;
 export const BOOK_CATEGORY_PRESETS = ["সাহিত্য", "দর্শন", "ইতিহাস", "জীবনী", "প্রোডাক্টিভিটি"] as const;
 export const QUOTE_MAX = 500;
 export const QUOTE_PAGE_MAX = 20;
@@ -17,6 +19,13 @@ export const isDayKey = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s);
 /** যে বছরে শেষ হওয়া বইয়ের সংখ্যা (`endDay` না থাকলে গোনা হয় না) */
 export function finishedInYear(books: readonly { status: string; endDay?: string | undefined }[], year: number): number {
   return books.filter((b) => b.status === "finished" && b.endDay !== undefined && Number(b.endDay.slice(0, 4)) === year).length;
+}
+
+/** লক্ষ্যের ঘরের লেখা (বাংলা/ইংরেজি সংখ্যা) → ১…৯৯৯; খালি বা ০ = লক্ষ্য নেই (০); অন্য কিছু = null */
+export function parseGoal(text: string): number | null {
+  const t = text.trim().replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+  if (t === "") return 0;
+  return /^\d{1,3}$/.test(t) ? Number(t) : null;
 }
 
 /** অবস্থা-অনুযায়ী সংখ্যা (বাছাই-chip-এর জন্য) */

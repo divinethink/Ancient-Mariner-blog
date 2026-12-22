@@ -1,6 +1,7 @@
 // siteSettingsRepo = interface + Zod boundary (Arch §২ 'Repo গঠন'); adapter: .client.ts (পথ ক), .server.ts (পথ খ)।
 // সম্পাদনাযোগ্য ফিল্ড: নাম, ট্যাগলাইন, থিম-default, timezone, postsPerPage, ইনডেক্স/AI-crawler টগল (P2c-১); authorBio, feedItems, feedMode (P4b-২)।
 // socialLinks.facebook, links, layout (sidebar/home ক্রম) — পাঠ P4b-৩; menu, footer — পাঠ P9a-১ (খালি = আগের default); সম্পাদনা UI P9a-২/৩। design (accent/fontPair/cardStyle) — P9b-১ (খালি/অজানা = ডিফল্ট; সম্পাদনা UI P9b-২; logoMediaId/bannerMediaId একই map-এ)। পরের phase-এর ফিল্ড (logo/banner…) এই schema-য় নেই — সেভ `merge` বলে সেগুলো অক্ষত থাকে।
+import { READING_GOAL_MAX } from "@/lib/books";
 import { LAYOUT_TITLE_MAX } from "@/lib/layout";
 import { z } from "zod";
 import { DEFAULT_TIMEZONE } from "@/lib/datetime";
@@ -81,6 +82,7 @@ const fields = {
   diaryTheme: z.enum(DIARY_THEMES).optional(),
   diaryFont: z.enum(DIARY_FONTS).optional(),
   diarySize: z.enum(DIARY_SIZES).optional(),
+  readingGoal: z.number().int().min(0).max(READING_GOAL_MAX).optional(), // বছরে কয়টি বই পড়ার লক্ষ্য; নেই/০ = লক্ষ্য নেই
   socialLinks: z.object({ facebook: z.union([z.literal(""), HttpUrl]) }),
   links: z.array(z.object({ label: z.string().trim().min(1).max(60), url: HttpUrl })).max(LINKS_MAX),
   layout: z.object({ sidebar: z.array(LayoutItem).max(30), home: z.array(LayoutItem).max(30) }),
@@ -135,6 +137,8 @@ export interface SiteSettingsRepo {
   get(): Promise<SiteSettings>;
   /** কঠোর যাচাই + শুধু এই ফিল্ডগুলোর `merge` লেখা (idempotent); যাচাই ব্যর্থ হলে throw */
   save(input: SiteSettings): Promise<SiteSettings>;
+  /** শুধু পড়ার লক্ষ্য লেখে — অন্য কোনো সেটিং ছোঁয় না */
+  setReadingGoal(goal: number): Promise<void>;
 }
 
 /** পথ খ (build-সময়ে unauthenticated REST) */

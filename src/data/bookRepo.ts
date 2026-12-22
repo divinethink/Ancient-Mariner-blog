@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { normalizeRaw } from "@/data/postRepo";
 import { BookStatus, BookVisibility } from "@/lib/enums";
-import { BOOK_AUTHOR_MAX, BOOK_CATEGORY_MAX, BOOK_NOTE_MAX, BOOK_TITLE_MAX, isDayKey } from "@/lib/books";
+import { BOOK_AUTHOR_MAX, BOOK_CATEGORY_MAX, BOOK_NOTE_MAX, BOOK_REVIEW_MAX, BOOK_TITLE_MAX, isDayKey } from "@/lib/books";
 
 export const BOOK_SCHEMA_VERSION = 1;
 
@@ -13,6 +13,8 @@ export const CoverIdSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 export const BookNoteSchema = z.string().trim().max(BOOK_NOTE_MAX);
 export const BookCategorySchema = z.string().trim().max(BOOK_CATEGORY_MAX);
 export const BookPrioritySchema = z.number().int().min(1).max(3);
+export const BookRatingSchema = z.number().int().min(1).max(5);
+export const BookReviewSchema = z.string().trim().max(BOOK_REVIEW_MAX);
 const DaySchema = z.string().refine(isDayKey);
 
 export const BookSchema = z.object({
@@ -27,6 +29,8 @@ export const BookSchema = z.object({
   upNext: z.number().int().optional().catch(undefined), // 'এরপর পড়ব' সারির ক্রম
   priority: z.number().int().min(1).max(3).optional().catch(undefined), // ১–৩ তারকা; নেই = দেওয়া হয়নি
   summary: z.boolean().default(false).catch(false), // সামারি পড়লেই হবে
+  rating: z.number().int().min(1).max(5).optional().catch(undefined), // শেষ করার পর ১–৫
+  review: z.string().default("").catch(""), // ছোট মন্তব্য
   startDay: DaySchema.optional().catch(undefined),
   endDay: DaySchema.optional().catch(undefined),
   ownerUid: z.string().min(1),
@@ -73,6 +77,9 @@ export type BookPatch = {
   summary?: boolean;
   /** null = সারি থেকে সরানো */
   upNext?: number | null;
+  /** null = রেটিং সরানো */
+  rating?: number | null;
+  review?: string;
   startDay?: string;
   /** null = শেষের তারিখ মোছা */
   endDay?: string | null;

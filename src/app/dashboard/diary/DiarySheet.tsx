@@ -18,8 +18,12 @@ type Props = {
 export function DiarySheet({ title, closeLabel, onClose, busy = false, footer, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
+  // ফোকাস শুধু খোলার সময় একবার — নইলে পরে re-render-এ লেখার ঘর থেকে সরে যায়
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>("button")?.focus();
+  }, []);
+
+  useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);

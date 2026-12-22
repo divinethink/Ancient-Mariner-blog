@@ -51,7 +51,9 @@ service cloud.firestore {
           && request.resource.data.visibility in __BOOK_VISIBILITY__
           && request.resource.data.get('category', '').size() <= 60
           && request.resource.data.get('priority', 1) in [1, 2, 3]
-          && request.resource.data.get('summary', false) is bool;
+          && request.resource.data.get('summary', false) is bool
+          && request.resource.data.get('rating', 1) in [1, 2, 3, 4, 5]
+          && request.resource.data.get('review', '').size() <= 500;
     }
 
     function validTrip() {

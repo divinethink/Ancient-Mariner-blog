@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookKey, categoryStats, countByStatus, finishedInYear, isDayKey, matchesBook, parseBookList, publicShelf, sortFinished, stripMarkNote, upNextQueue } from "./books";
+import { bookKey, categoryStats, countByStatus, finishedInYear, isDayKey, matchesBook, parseBookList, publicShelf, sortFinished, stripMarkNote, upNextQueue, parseGoal } from "./books";
 
 describe("books", () => {
   const b = [
@@ -75,5 +75,17 @@ describe("books: তারকা ও সামারি", () => {
     expect(stripMarkNote("অগ্রাধিকার: ★★; রেফারেন্স")).toBe("রেফারেন্স");
     expect(stripMarkNote("সামারি পড়লেই হবে")).toBe("");
     expect(stripMarkNote("নিজের নোট; আরও")).toBe("নিজের নোট; আরও");
+  });
+});
+
+describe("parseGoal", () => {
+  it("বাংলা ও ইংরেজি সংখ্যা; খালি বা ০ = লক্ষ্য নেই", () => {
+    expect(parseGoal("২৪")).toBe(24);
+    expect(parseGoal(" 12 ")).toBe(12);
+    expect(parseGoal("")).toBe(0);
+    expect(parseGoal("০")).toBe(0);
+    expect(parseGoal("১০০০")).toBeNull();
+    expect(parseGoal("-3")).toBeNull();
+    expect(parseGoal("abc")).toBeNull();
   });
 });

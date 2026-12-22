@@ -9,8 +9,10 @@ import { BOOK_AUTHOR_MAX, BOOK_NOTE_MAX, BOOK_TITLE_MAX, cleanCategory } from "@
 import type { BookStatus } from "@/lib/enums";
 import { ConfirmButton } from "../ConfirmButton";
 import { CoverPicker } from "../posts/[postId]/edit/CoverPicker";
+import { BookCover } from "./BookCover";
 import { CategoryField } from "./CategoryField";
 import { MarkFields } from "./MarkFields";
+import { Stars } from "./Stars";
 import { STATUS_LABEL, field, pill, primaryPill } from "./shared";
 
 const dayText = (k: string) => {
@@ -29,11 +31,17 @@ type Props = {
   /** সফল হলে true */
   onSave: (patch: BookPatch) => Promise<boolean>;
   onDelete: () => void;
+  /** রেটিং ও মন্তব্যের শিট খোলা */
+  onReview: () => void;
+  /** মলাট-ছবির ঠিকানা */
+  src?: string | undefined;
+  /** বিস্তারিত-শিটে: শুরু থেকেই খোলা */
+  defaultOpen?: boolean;
 };
 
 /** সংক্ষিপ্ত সারি (টিক · মলাট-অক্ষর · নাম); ট্যাপে খুলে বাকি কাজ */
-export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, onToggleQueue, onSave, onDelete }: Props) {
-  const [open, setOpen] = useState(false);
+export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, onToggleQueue, onSave, onDelete, onReview, src, defaultOpen = false }: Props) {
+  const [open, setOpen] = useState(defaultOpen);
   const [editing, setEditing] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const done = b.status === "finished";
@@ -49,12 +57,11 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
           </span>
         </button>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <span aria-hidden className="flex h-16 w-11 shrink-0 items-center justify-center rounded-md rounded-l-sm bg-[linear-gradient(160deg,var(--accent),color-mix(in_srgb,var(--accent)_55%,var(--text)))] font-serif text-xl font-bold text-white shadow-[inset_4px_0_0_rgba(255,255,255,.22),0_2px_6px_rgba(0,0,0,.18)]">
-            {[...new Intl.Segmenter("bn", { granularity: "grapheme" }).segment(b.title)][0]?.segment}
-          </span>
+          <BookCover book={b} src={src} />
           <span className="min-w-0 flex-1">
             <span className="block break-words font-serif text-lg font-bold leading-snug">{b.title}</span>
             {b.author && <span className="block break-words text-sm text-muted">{b.author}</span>}
+            {done && b.rating && <Stars value={b.rating} className="block text-sm" />}
             <span className="mt-1 flex flex-wrap gap-1">
               {b.priority && (
                 <span className={`${chip} text-accent-text`} aria-label={`${bn.shelf.priorityLabel}: ${b.priority.toLocaleString("bn-BD")}`} role="img">
@@ -80,14 +87,20 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
             {done && b.endDay && ` · ${bn.shelf.ended(dayText(b.endDay))}`}
           </p>
           {b.note && !editing && <ClampText text={b.note} more={bn.ideas.more} less={bn.ideas.less} className="font-serif text-base" />}
+          {done && b.review && !editing && (
+            <blockquote className="whitespace-pre-line rounded-r-xl border-l-4 border-accent bg-[color-mix(in_srgb,var(--accent)_8%,var(--surface))] p-3 font-serif text-base">{b.review}</blockquote>
+          )}
           {b.status === "paused" && <p className="text-xs text-muted">{bn.shelf.pausedNote}</p>}
 
           {editing ? (
             <EditForm book={b} known={known} onSave={onSave} onClose={() => setEditing(false)} />
           ) : (
             <div className="flex flex-wrap items-center gap-2">
+              {done && (
+                <button type="button" disabled={busy} onClick={onReview} className={primaryPill}>★ {bn.shelf.reviewTitle}</button>
+              )}
               {b.status !== "reading" && (
-                <button type="button" disabled={busy} onClick={() => onStatus("reading")} className={primaryPill}>
+                <button type="button" disabled={busy} onClick={() => onStatus("reading")} className={done ? pill : primaryPill}>
                   {done ? bn.shelf.backToReading : bn.shelf.startReading}
                 </button>
               )}

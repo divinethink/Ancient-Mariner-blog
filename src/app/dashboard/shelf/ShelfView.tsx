@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import type { BookPatch, BookWithId } from "@/data/bookRepo";
 import { getBookRepo } from "@/data/bookRepo.wire";
+import { prefs } from "@/data/localStore";
 import { triggerSiteRebuild } from "@/data/rebuildClient";
+import { getSiteSettingsRepo } from "@/data/siteSettingsRepo.wire";
 import { bn } from "@/i18n/bn";
 import { UP_NEXT_MAX, categoryStats, countByStatus, finishedInYear, matchesBook, sortBooks, sortFinished, upNextQueue, type BookSort } from "@/lib/books";
 import { dayKey } from "@/lib/datetime";
@@ -11,15 +13,24 @@ import type { BookStatus } from "@/lib/enums";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AddToggle } from "@/components/ui/AddToggle";
 import { Segmented } from "@/components/ui/Segmented";
+import { DiarySheet } from "../diary/DiarySheet";
 import { StatusCards, type StatusCardOption } from "@/components/ui/StatusCards";
 import { useSiteTimezone } from "../SiteSettingsProvider";
 import { BookCard } from "./BookCard";
 import { BookForm } from "./BookForm";
+import { BookTile } from "./BookTile";
 import { BulkAdd } from "./BulkAdd";
 import { CategoryTools } from "./CategoryTools";
+import { FinishSheet } from "./FinishSheet";
+import { ShelfProgress } from "./ShelfProgress";
 import { bnNum, field, pill } from "./shared";
+import { useCoverUrls } from "./useCoverUrls";
 
 const PAGE = 30;
+const VIEW_KEY = "am.shelf.view";
+type View = "list" | "grid";
+/** খোলা শিট: বইয়ের বিস্তারিত, বা রেটিং ও মন্তব্য (`undo` = এইমাত্র শেষ করা হলো) */
+type Sheet = { kind: "detail"; id: string } | { kind: "review"; id: string; undo?: BookPatch };
 /** "" = সব; "1"–"3" = তারকা; "s" = সামারি */
 type Mark = "" | "1" | "2" | "3" | "s";
 type Undo = { id: string; text: string; patch: BookPatch };
@@ -40,6 +51,9 @@ export function ShelfView() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
+  const [view, setView] = useState<View>("list");
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [goal, setGoal] = useState<number | undefined>();
   const [today] = useState(() => dayKey(Date.now(), tz));
 
   useEffect(() => {
@@ -50,6 +64,7 @@ export function ShelfView() {
         if (dead) return;
         setItems(l);
         setFailed(false);
+        setView(prefs.get(VIEW_KEY) === "grid" ? "grid" : "list");
       })
       .catch(() => {
         if (dead) return;
@@ -60,6 +75,17 @@ export function ShelfView() {
       dead = true;
     };
   }, [version]);
+
+  useEffect(() => {
+    let dead = false;
+    getSiteSettingsRepo()
+      .then((r) => r.get())
+      .then((s) => !dead && setGoal(s.readingGoal ?? 0))
+      .catch(() => {}); // লক্ষ্য না এলে শুধু ওই অংশটা লুকানো থাকে
+    return () => {
+      dead = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!undo) return;
@@ -86,7 +112,14 @@ export function ShelfView() {
     count: bnNum(counts[s]),
   }));
   const year = Number(today.slice(0, 4));
-  const percent = inCategory.length ? Math.round((counts.finished / inCategory.length) * 100) : 0;
+  const shown = sorted.slice(0, limit);
+  const sheetBook = sheet ? all.find((b) => b.id === sheet.id) : undefined;
+  const covers = useCoverUrls([...shown, ...(sheetBook ? [sheetBook] : [])].flatMap((b) => (b.coverMediaId ? [b.coverMediaId] : [])));
+  const coverOf = (b: BookWithId) => (b.coverMediaId ? covers.get(b.coverMediaId) : undefined);
+  const closeSheet = () => {
+    setSheet(null);
+    setMessage((m) => (m?.error ? null : m));
+  };
 
   /** পাবলিক সাইটে প্রভাব পড়লে হালনাগাদ-ট্রিগার (শুধু স্পষ্ট ক্রিয়ায় — Dev Rule ১৮) */
   async function rebuild() {
@@ -125,16 +158,35 @@ export function ShelfView() {
     ...(s !== "wishlist" && b.upNext !== undefined ? { upNext: null } : {}),
   });
 
-  async function tick(b: BookWithId) {
-    const done = b.status === "finished";
-    const ok = await save(b)(done ? { status: "wishlist", endDay: null } : statusPatch(b, "finished"));
-    if (ok)
-      setUndo({
-        id: b.id,
-        text: done ? bn.shelf.unticked(b.title) : bn.shelf.ticked(b.title),
-        patch: { status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null },
-      });
+  /** শেষ-করা: সেভ হলে রেটিং-শিট খোলে ('ফিরিয়ে নিন' সেখানেই) */
+  async function finish(b: BookWithId) {
+    const back: BookPatch = { status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null };
+    if (!(await save(b)(statusPatch(b, "finished")))) return;
+    setUndo(null);
+    setSheet({ kind: "review", id: b.id, undo: back });
   }
+
+  const changeStatus = (b: BookWithId, s: BookStatus) => (s === "finished" ? void finish(b) : void save(b)(statusPatch(b, s)));
+
+  async function tick(b: BookWithId) {
+    if (b.status !== "finished") return finish(b);
+    const ok = await save(b)({ status: "wishlist", endDay: null });
+    if (ok) setUndo({ id: b.id, text: bn.shelf.unticked(b.title), patch: { status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null } });
+  }
+
+  /** রেটিং/মন্তব্য পাবলিক পাতায় দেখায় না, তাই সাইট হালনাগাদ লাগে না */
+  const saveReview = (b: BookWithId) => (patch: BookPatch) =>
+    run(async () => {
+      await write(b.id, patch);
+      return false;
+    });
+
+  const saveGoal = (n: number) =>
+    run(async () => {
+      await (await getSiteSettingsRepo()).setReadingGoal(n);
+      setGoal(n);
+      return false;
+    });
 
   function toggleQueue(b: BookWithId) {
     if (b.upNext !== undefined) return void save(b)({ upNext: null });
@@ -184,21 +236,37 @@ export function ShelfView() {
     </button>
   );
 
+  const card = (b: BookWithId, inSheet = false) => (
+    <BookCard
+      key={b.id}
+      book={b}
+      src={coverOf(b)}
+      defaultOpen={inSheet}
+      busy={busy}
+      known={known}
+      showStatus={searching || inSheet}
+      onTick={() => void tick(b)}
+      onStatus={(s) => changeStatus(b, s)}
+      onToggleQueue={() => toggleQueue(b)}
+      onSave={save(b)}
+      onDelete={() => remove(b)}
+      onReview={() => setSheet({ kind: "review", id: b.id })}
+    />
+  );
+
   return (
     <>
-      <section aria-label={bn.shelf.progressLabel} className="mb-4 rounded-3xl border border-line bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_18%,var(--surface)),var(--surface))] p-5 shadow-sm">
-        <div className="flex items-end justify-between gap-3">
-          <p className="min-w-0 text-sm">
-            <span className="block truncate font-serif text-lg font-bold">{activeCategory || bn.shelf.progressLabel}</span>
-            <span className="text-muted">{bn.shelf.progress(bnNum(counts.finished), bnNum(inCategory.length))}</span>
-          </p>
-          <p className="font-serif text-4xl font-bold leading-none text-accent-text">{bnNum(percent)}%</p>
-        </div>
-        <div role="progressbar" aria-label={bn.shelf.progressLabel} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-2 overflow-hidden rounded-full bg-line">
-          <div className="h-full rounded-full bg-btn-bg transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${percent}%` }} />
-        </div>
-        <p className="mt-3 text-sm text-muted">🏆 {bn.shelf.yearCount(bnNum(finishedInYear(all, year)), bnNum(year))}</p>
-      </section>
+      <ShelfProgress
+        title={activeCategory || bn.shelf.progressLabel}
+        total={inCategory.length}
+        finished={counts.finished}
+        year={year}
+        yearFinished={finishedInYear(all, year)}
+        goal={goal}
+        onGoal={saveGoal}
+        categories={stats}
+        onCategory={chooseCategory}
+      />
 
       <StatusCards label={bn.shelf.filterLabel} value={status} options={options} onChange={(s) => { setStatus(s); setQuery(""); setLimit(PAGE); }} />
 
@@ -294,27 +362,59 @@ export function ShelfView() {
         </section>
       )}
 
+      {sorted.length > 0 && (
+        <div className="mt-4 flex justify-end">
+          <div role="group" aria-label={bn.shelf.viewLabel} className="inline-flex rounded-full border border-line bg-surface p-1">
+            {(["list", "grid"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => { setView(v); prefs.set(VIEW_KEY, v); }}
+                className={`min-h-11 rounded-full px-4 text-sm font-medium ${view === v ? "bg-btn-bg text-btn-tx" : "text-muted"}`}
+              >
+                <span aria-hidden>{v === "list" ? "☰ " : "▦ "}</span>
+                {v === "list" ? bn.shelf.viewList : bn.shelf.viewGrid}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {items !== undefined && sorted.length === 0 && !failed && <EmptyState icon="library" text={searching ? bn.shelf.noMatch : bn.shelf.empty} />}
-      <ul className="mt-4 space-y-3">
-        {sorted.slice(0, limit).map((b) => (
-          <BookCard
-            key={b.id}
-            book={b}
-            busy={busy}
-            known={known}
-            showStatus={searching}
-            onTick={() => void tick(b)}
-            onStatus={(s) => void save(b)(statusPatch(b, s))}
-            onToggleQueue={() => toggleQueue(b)}
-            onSave={save(b)}
-            onDelete={() => remove(b)}
-          />
-        ))}
-      </ul>
+      {view === "grid" ? (
+        <ul className="mt-4 grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4">
+          {shown.map((b) => (
+            <BookTile key={b.id} book={b} src={coverOf(b)} busy={busy} showStatus={searching} onTick={() => void tick(b)} onOpen={() => setSheet({ kind: "detail", id: b.id })} />
+          ))}
+        </ul>
+      ) : (
+        <ul className="mt-4 space-y-3">{shown.map((b) => card(b))}</ul>
+      )}
       {sorted.length > limit && (
         <button type="button" onClick={() => setLimit(limit + PAGE)} className={`mt-4 w-full ${pill}`}>
           {bn.shelf.showMore} ({bnNum(sorted.length - limit)})
         </button>
+      )}
+
+      {sheet?.kind === "detail" && sheetBook && (
+        <DiarySheet title={sheetBook.title} closeLabel={bn.shelf.close} onClose={closeSheet} busy={busy}>
+          {message && <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-accent-text" : "text-muted"}`}>{message.text}</p>}
+          <ul className="pb-[max(1rem,env(safe-area-inset-bottom))]">{card(sheetBook, true)}</ul>
+        </DiarySheet>
+      )}
+
+      {sheet?.kind === "review" && sheetBook && (
+        <FinishSheet
+          key={sheetBook.id}
+          book={sheetBook}
+          src={coverOf(sheetBook)}
+          busy={busy}
+          error={message?.error ? message.text : null}
+          onSave={saveReview(sheetBook)}
+          onUndo={sheet.undo ? () => { const patch = sheet.undo!; void run(() => write(sheetBook.id, patch)).then((ok) => ok && closeSheet()); } : undefined}
+          onClose={closeSheet}
+        />
       )}
 
       {undo && (
