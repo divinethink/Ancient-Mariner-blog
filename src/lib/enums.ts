@@ -48,7 +48,7 @@ export const PROJECT_VISIBILITY = ["private", "public"] as const;
 export const CHAPTER_STATUS = ["draft", "published", "trashed"] as const;
 export const CHAPTER_VISIBILITY = ["private", "public"] as const;
 // দিনলিপি-ঘ: books (Arch §৬) — rules-এ enum-তালিকা বসে (পাবলিক-read শর্ত: visibility == 'public'); quotes সবসময় private (enum নেই)
-export const BOOK_STATUS = ["wishlist", "reading", "finished"] as const;
+export const BOOK_STATUS = ["wishlist", "reading", "finished", "paused"] as const;
 export const BOOK_VISIBILITY = ["private", "public"] as const;
 // দিনলিপি-চ: trips (ঘোরার তালিকা) ও specialDays (বিশেষ দিন) — দুটোই শুধু owner; rules-এ enum-তালিকা বসে
 export const TRIP_STATUS = ["wish", "been"] as const;

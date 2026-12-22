@@ -561,7 +561,9 @@ describe("books (দিনলিপি-ঘ)", () => {
   it("owner create/update পারে; অবৈধ enum/ownerUid/দৈর্ঘ্য ও non-owner পারে না", async () => {
     await assertSucceeds(setDoc(doc(owner(), "books", "b1"), book()));
     await assertSucceeds(updateDoc(doc(owner(), "books", "b1"), { status: "finished", endDay: "2026-10-22" }));
+    await assertSucceeds(setDoc(doc(owner(), "books", "b4"), book({ status: "paused", category: "ইতিহাস" })));
     await assertFails(setDoc(doc(owner(), "books", "b2"), book({ status: "dropped" })));
+    await assertFails(setDoc(doc(owner(), "books", "b2"), book({ category: "ক".repeat(61) })));
     await assertFails(setDoc(doc(owner(), "books", "b2"), book({ visibility: "unlisted" })));
     await assertFails(setDoc(doc(owner(), "books", "b2"), book({ ownerUid: "someoneElse123456" })));
     await assertFails(setDoc(doc(owner(), "books", "b2"), book({ title: "ক".repeat(151) })));

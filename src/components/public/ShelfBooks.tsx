@@ -42,6 +42,7 @@ function BookCard({ b, media }: { b: BookWithId; media: ReadonlyMap<string, Publ
       <div className="min-w-0 flex-1">
         <p className="font-serif text-lg font-bold leading-snug">{b.title}</p>
         {b.author && <p className="text-sm text-muted">{bn.public.shelfAuthor(b.author)}</p>}
+        {b.category && <p className="mt-1 inline-block rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">{b.category}</p>}
         {dates && (
           <p className="mt-1 text-xs text-muted">
             {b.startDay && bn.public.shelfStarted(dayLabel(b.startDay))}

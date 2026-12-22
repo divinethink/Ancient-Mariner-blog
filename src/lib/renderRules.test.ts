@@ -24,7 +24,7 @@ describe("renderRules", () => {
     );
   });
   it("book enum-তালিকা বসায়", () => {
-    expect(renderRules("__BOOK_STATUS__ __BOOK_VISIBILITY__", UID)).toBe("['wishlist', 'reading', 'finished'] ['private', 'public']");
+    expect(renderRules("__BOOK_STATUS__ __BOOK_VISIBILITY__", UID)).toBe("['wishlist', 'reading', 'finished', 'paused'] ['private', 'public']");
   });
   it("trip/specialDay enum-তালিকা বসায়", () => {
     expect(renderRules("__TRIP_STATUS__ __SPECIAL_DAY_KIND__", UID)).toBe("['wish', 'been'] ['birthday', 'anniversary', 'other']");

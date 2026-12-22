@@ -1,39 +1,41 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { BookWithId } from "@/data/bookRepo";
+import { useEffect, useState } from "react";
+import type { BookPatch, BookWithId } from "@/data/bookRepo";
 import { getBookRepo } from "@/data/bookRepo.wire";
 import { triggerSiteRebuild } from "@/data/rebuildClient";
 import { bn } from "@/i18n/bn";
-import { BOOK_AUTHOR_MAX, BOOK_NOTE_MAX, BOOK_TITLE_MAX, countByStatus, finishedInYear, sortFinished } from "@/lib/books";
+import { UP_NEXT_MAX, categoryStats, countByStatus, finishedInYear, matchesBook, sortBooks, sortFinished, upNextQueue, type BookSort } from "@/lib/books";
 import { dayKey } from "@/lib/datetime";
-import type { BookStatus, BookVisibility } from "@/lib/enums";
-import { newId } from "@/lib/id";
+import type { BookStatus } from "@/lib/enums";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AddToggle } from "@/components/ui/AddToggle";
-import { ClampText } from "@/components/ui/ClampText";
 import { StatusCards, type StatusCardOption } from "@/components/ui/StatusCards";
-import { ConfirmButton } from "../ConfirmButton";
-import { CoverPicker } from "../posts/[postId]/edit/CoverPicker";
 import { useSiteTimezone } from "../SiteSettingsProvider";
+import { BookCard } from "./BookCard";
+import { BookForm } from "./BookForm";
+import { BulkAdd } from "./BulkAdd";
+import { CategoryTools } from "./CategoryTools";
+import { bnNum, field, pill } from "./shared";
 
-const bnNum = (n: number) => n.toLocaleString("bn-BD", { useGrouping: false });
-const field = "w-full rounded-xl border border-line bg-surface p-3 text-base";
-const dayText = (k: string) => `${bnNum(Number(k.slice(8, 10)))} ${bn.diary.months[Number(k.slice(5, 7)) - 1]} ${bnNum(Number(k.slice(0, 4)))}`;
-const LABEL: Record<BookStatus, string> = { reading: bn.shelf.reading, wishlist: bn.shelf.wishlist, finished: bn.shelf.finished };
+const PAGE = 30;
+type Undo = { id: string; text: string; patch: BookPatch };
 
-/** পড়ার তাক (দিনলিপি-ঘ ধাপ ১): বই যোগ, অবস্থা বদল, নোট, মোছা। সব বই আপাতত private */
+/** পড়ার তাক: উইশলিস্ট, ক্যাটাগরি, টিক, 'এরপর পড়ব', খোঁজ। নতুন বই সবসময় private */
 export function ShelfView() {
   const tz = useSiteTimezone();
   const [items, setItems] = useState<BookWithId[] | undefined>();
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
-  const [filter, setFilter] = useState<BookStatus>("reading");
-  const [actionErr, setActionErr] = useState(false);
-  const [siteMsg, setSiteMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [noteFor, setNoteFor] = useState<string | null>(null);
-  const [coverFor, setCoverFor] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [status, setStatus] = useState<BookStatus>("wishlist");
+  const [category, setCategory] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<BookSort>("recent");
+  const [limit, setLimit] = useState(PAGE);
+  const [form, setForm] = useState<"none" | "one" | "bulk">("none");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const [undo, setUndo] = useState<Undo | null>(null);
   const [today] = useState(() => dayKey(Date.now(), tz));
 
   useEffect(() => {
@@ -55,221 +57,249 @@ export function ShelfView() {
     };
   }, [version]);
 
-  const reload = () => setVersion((v) => v + 1);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 7000);
+    return () => clearTimeout(t);
+  }, [undo]);
+
   const all = items ?? [];
-  const counts = countByStatus(all);
-  const options: StatusCardOption<BookStatus>[] = (["reading", "wishlist", "finished"] as const).map((s) => ({ value: s, label: LABEL[s], count: bnNum(counts[s]) }));
-  const shown = all.filter((b) => b.status === filter);
-  const list = filter === "finished" ? sortFinished(shown) : shown;
+  const stats = categoryStats(all);
+  const known = stats.map((c) => c.name);
+  const activeCategory = known.includes(category) ? category : "";
+  const inCategory = activeCategory ? all.filter((b) => b.category === activeCategory) : all;
+  const counts = countByStatus(inCategory);
+  const searching = query.trim() !== "";
+  const matched = searching ? inCategory.filter((b) => matchesBook(b, query)) : inCategory.filter((b) => b.status === status);
+  const sorted = status === "finished" && !searching && sort === "recent" ? sortFinished(matched) : sortBooks(matched, sort);
+  const queue = upNextQueue(all);
+  const options: StatusCardOption<BookStatus>[] = (["wishlist", "reading", "finished", "paused"] as const).map((s) => ({
+    value: s,
+    label: { wishlist: bn.shelf.wishlist, reading: bn.shelf.reading, finished: bn.shelf.finished, paused: bn.shelf.paused }[s],
+    count: bnNum(counts[s]),
+  }));
   const year = Number(today.slice(0, 4));
+  const percent = inCategory.length ? Math.round((counts.finished / inCategory.length) * 100) : 0;
 
-  /** `affectsSite` = বদলটা পাবলিক সাইটে প্রভাব ফেলে (বইটা পাবলিক ছিল/হলো) ⇒ হালনাগাদ-ট্রিগার (autosave-এ নয়, শুধু স্পষ্ট ক্রিয়ায় — Dev Rule ১৮) */
-  async function act(fn: () => Promise<unknown>, affectsSite = false) {
-    setActionErr(false);
-    setSiteMsg(null);
-    try {
-      await fn();
-      reload();
-    } catch {
-      setActionErr(true);
-      return;
-    }
-    if (affectsSite) {
-      const ok = await triggerSiteRebuild(); // অনুরোধ ব্যর্থ হলেও বদল সংরক্ষিত; build-status সতর্কতা দেখাবে
-      setSiteMsg({ ok, text: ok ? bn.shelf.siteNote : bn.build.triggerFailed });
-    }
+  /** পাবলিক সাইটে প্রভাব পড়লে হালনাগাদ-ট্রিগার (শুধু স্পষ্ট ক্রিয়ায় — Dev Rule ১৮) */
+  async function rebuild() {
+    const ok = await triggerSiteRebuild(); // ব্যর্থ হলেও বদল সংরক্ষিত
+    setMessage({ error: !ok, text: ok ? bn.shelf.siteNote : bn.build.triggerFailed });
   }
-  const isPub = (b: BookWithId) => b.visibility === "public";
-  const setStatus = (b: BookWithId, status: BookStatus) =>
-    act(
-      async () => (await getBookRepo()).update(b.id, { status, ...(status === "reading" && !b.startDay ? { startDay: today } : {}), ...(status === "finished" ? { endDay: today } : {}) }),
-      isPub(b),
-    );
-  const setVisibility = (b: BookWithId, visibility: BookVisibility) => act(async () => (await getBookRepo()).update(b.id, { visibility }), true);
 
-  return (
-    <>
-      <p className="mb-4 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted">🏆 {bn.shelf.yearCount(bnNum(finishedInYear(all, year)), bnNum(year))}</p>
-      <StatusCards label={bn.shelf.filterLabel} value={filter} options={options} onChange={setFilter} />
-      <div className="mt-4">
-        {adding ? (
-          <BookForm status={filter} today={today} onAdded={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
-        ) : (
-          <AddToggle label={bn.shelf.addTitle} onClick={() => setAdding(true)} />
-        )}
-      </div>
-      {failed && <p role="alert" className="mt-4 text-accent-text">{bn.shelf.loadFailed}</p>}
-      {actionErr && <p role="alert" className="mt-4 text-accent-text">{bn.shelf.actionFailed}</p>}
-      {siteMsg && <p role={siteMsg.ok ? "status" : "alert"} className={`mt-4 ${siteMsg.ok ? "text-muted" : "text-accent-text"}`}>{siteMsg.text}</p>}
-      {items !== undefined && list.length === 0 && !failed && <EmptyState icon="library" text={bn.shelf.empty} />}
-      <ul className="mt-4 space-y-4">
-        {list.map((b) => (
-          <li key={b.id} className="rounded-2xl border border-line border-l-4 border-l-btn-bg bg-surface p-4 shadow-sm">
-            <div className="flex items-start gap-3">
-              <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-btn-bg font-serif text-xl font-bold text-btn-tx">
-                {Array.from(b.title)[0]}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="break-words font-serif text-xl font-bold leading-snug">{b.title}</p>
-                {b.author && <p className="text-sm text-muted">{bn.shelf.byAuthor(b.author)}</p>}
-                <p className="mt-1 text-xs text-muted">
-                  {isPub(b) ? bn.shelf.visibilityPublic : bn.shelf.visibilityPrivate}
-                  {b.startDay && ` · ${bn.shelf.started(dayText(b.startDay))}`}
-                  {b.status === "finished" && b.endDay && ` · ${bn.shelf.ended(dayText(b.endDay))}`}
-                </p>
-              </div>
-            </div>
-            {b.note && noteFor !== b.id && <ClampText text={b.note} more={bn.ideas.more} less={bn.ideas.less} className="mt-3 font-serif text-base" />}
-            {coverFor === b.id && (
-              <div className="mt-3">
-                <CoverPicker
-                  value={b.coverMediaId ?? null}
-                  disabled={false}
-                  shape="square"
-                  labels={bn.shelf.cover}
-                  onChange={(id) => void act(async () => (await getBookRepo()).update(b.id, { coverMediaId: id }), isPub(b))}
-                />
-              </div>
-            )}
-            {noteFor === b.id && <NoteEditor book={b} onDone={() => { setNoteFor(null); reload(); if (isPub(b)) void act(async () => undefined, true); }} />}
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              {b.status === "wishlist" && <Act label={bn.shelf.startReading} onClick={() => void setStatus(b, "reading")} primary />}
-              {b.status === "reading" && <Act label={bn.shelf.markFinished} onClick={() => void setStatus(b, "finished")} primary />}
-              {b.status === "finished" && <Act label={bn.shelf.backToReading} onClick={() => void setStatus(b, "reading")} />}
-              <Act label={bn.shelf.noteBtn} onClick={() => setNoteFor(noteFor === b.id ? null : b.id)} />
-              <Act label={bn.shelf.coverBtn} onClick={() => setCoverFor(coverFor === b.id ? null : b.id)} />
-              {isPub(b) ? (
-                <Act label={bn.shelf.makePrivate} onClick={() => void setVisibility(b, "private")} />
-              ) : (
-                <ConfirmButton
-                  label={bn.shelf.makePublic}
-                  question={bn.shelf.makePublicQ}
-                  onConfirm={() => void setVisibility(b, "public")}
-                  className="min-h-11 rounded-full border border-line px-4 text-sm"
-                />
-              )}
-              <ConfirmButton
-                label={bn.shelf.remove}
-                question={bn.shelf.removeQ}
-                onConfirm={() => void act(async () => (await getBookRepo()).delete(b.id), isPub(b))}
-                className="min-h-11 rounded-full border border-line px-4 text-sm"
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function Act({ label, onClick, primary = false }: { label: string; onClick: () => void; primary?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} className={`min-h-11 rounded-full px-4 text-sm ${primary ? "bg-btn-bg text-btn-tx" : "border border-line"}`}>
-      {label}
-    </button>
-  );
-}
-
-function NoteEditor({ book, onDone }: { book: BookWithId; onDone: () => void }) {
-  const [text, setText] = useState(book.note);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(false);
-  async function save() {
-    if (busy) return;
+  async function run(fn: () => Promise<boolean>): Promise<boolean> {
+    if (busy) return false;
     setBusy(true);
-    setErr(false);
+    setMessage(null);
     try {
-      await (await getBookRepo()).update(book.id, { note: text });
-      onDone();
+      const affectsSite = await fn();
+      if (affectsSite) await rebuild();
+      return true;
     } catch {
-      setErr(true);
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="mt-2">
-      <label className="block text-sm">
-        {bn.shelf.noteLabel}
-        <textarea value={text} maxLength={BOOK_NOTE_MAX} rows={4} onChange={(e) => setText(e.target.value)} className={`${field} mt-1 font-serif`} />
-      </label>
-      {err && <p role="alert" className="mt-1 text-accent-text">{bn.shelf.saveFailed}</p>}
-      <button type="button" onClick={() => void save()} aria-disabled={busy} className="mt-2 min-h-11 rounded-full bg-btn-bg px-4 text-sm text-btn-tx aria-disabled:opacity-60">
-        {bn.shelf.noteSave}
-      </button>
-    </div>
-  );
-}
-
-function BookForm({ status, today, onAdded, onCancel }: { status: BookStatus; today: string; onAdded: () => void; onCancel: () => void }) {
-  const [title, setTitle] = useState("");
-  const [author, setAuthor] = useState("");
-  const [desc, setDesc] = useState("");
-  const [cover, setCover] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const idRef = useRef<string>("");
-
-  async function submit() {
-    if (busy) return;
-    if (!title.trim()) {
-      setErr(bn.shelf.titleRequired);
-      return;
-    }
-    if (!idRef.current) idRef.current = newId(); // ব্যর্থ হলে একই id-তে retry ⇒ duplicate হয় না
-    setBusy(true);
-    setErr(null);
-    try {
-      await (await getBookRepo()).create({
-        id: idRef.current,
-        title,
-        author,
-        note: desc,
-        ...(cover ? { coverMediaId: cover } : {}),
-        status,
-        ...(status === "reading" ? { startDay: today } : {}),
-        ...(status === "finished" ? { endDay: today } : {}),
-      });
-      idRef.current = "";
-      setTitle("");
-      setAuthor("");
-      setDesc("");
-      setCover(null);
-      onAdded();
-    } catch {
-      setErr(bn.shelf.saveFailed);
+      setMessage({ error: true, text: bn.shelf.actionFailed });
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
+  async function write(id: string, patch: BookPatch): Promise<boolean> {
+    const before = all.find((b) => b.id === id);
+    const next = await (await getBookRepo()).update(id, patch);
+    setItems((p) => p?.map((b) => (b.id === id ? next : b)));
+    return before?.visibility === "public" || next.visibility === "public";
+  }
+  const save = (b: BookWithId) => (patch: BookPatch) => run(() => write(b.id, patch));
+
+  const statusPatch = (b: BookWithId, s: BookStatus): BookPatch => ({
+    status: s,
+    ...(s === "reading" && !b.startDay ? { startDay: today } : {}),
+    ...(s === "finished" ? { endDay: today } : {}),
+    ...(s !== "wishlist" && b.upNext !== undefined ? { upNext: null } : {}),
+  });
+
+  async function tick(b: BookWithId) {
+    const done = b.status === "finished";
+    const ok = await save(b)(done ? { status: "wishlist", endDay: null } : statusPatch(b, "finished"));
+    if (ok)
+      setUndo({
+        id: b.id,
+        text: done ? bn.shelf.unticked(b.title) : bn.shelf.ticked(b.title),
+        patch: { status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null },
+      });
+  }
+
+  function toggleQueue(b: BookWithId) {
+    if (b.upNext !== undefined) return void save(b)({ upNext: null });
+    if (queue.length >= UP_NEXT_MAX) return setMessage({ error: true, text: bn.shelf.upNextFull });
+    void save(b)({ upNext: (queue.at(-1)?.upNext ?? 0) + 1 });
+  }
+
+  const moveUp = (i: number) =>
+    run(async () => {
+      const a = queue[i];
+      const b = queue[i - 1];
+      if (!a || !b) return false;
+      const first = await write(a.id, { upNext: b.upNext ?? i });
+      const second = await write(b.id, { upNext: a.upNext ?? i + 1 });
+      return first || second;
+    });
+
+  const remove = (b: BookWithId) =>
+    void run(async () => {
+      await (await getBookRepo()).delete(b.id);
+      setItems((p) => p?.filter((x) => x.id !== b.id));
+      return b.visibility === "public";
+    });
+
+  /** "" = ক্যাটাগরি সরানো; অন্য বিদ্যমান নাম দিলে দুটো মিলে যায় */
+  const renameCategory = (name: string) =>
+    run(async () => {
+      await (await getBookRepo()).setCategory(inCategory.map((b) => b.id), name);
+      setItems((p) => p?.map((b) => (b.category === activeCategory ? { ...b, category: name } : b)));
+      setCategory(name);
+      return inCategory.some((b) => b.visibility === "public");
+    });
+
+  const chooseCategory = (c: string) => {
+    setCategory(c);
+    setLimit(PAGE);
+  };
+  const catChip = (name: string, label: string) => (
+    <button
+      key={name}
+      type="button"
+      aria-pressed={activeCategory === name}
+      onClick={() => chooseCategory(name)}
+      className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm ${activeCategory === name ? "border-btn-bg bg-btn-bg text-btn-tx" : "border-line bg-surface"}`}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <section aria-label={bn.shelf.addTitle} className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
-      <h2 className="mb-3 text-sm text-muted">📚 {bn.shelf.addTitle}</h2>
-      <label className="mb-3 block text-sm">
-        {bn.shelf.titleLabel}
-        <input value={title} maxLength={BOOK_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} className={`${field} mt-1`} />
-      </label>
-      <label className="mb-3 block text-sm">
-        {bn.shelf.authorLabel}
-        <input value={author} maxLength={BOOK_AUTHOR_MAX} onChange={(e) => setAuthor(e.target.value)} className={`${field} mt-1`} />
-      </label>
-      <label className="mb-3 block text-sm">
-        {bn.shelf.descLabel}
-        <textarea value={desc} maxLength={BOOK_NOTE_MAX} rows={3} onChange={(e) => setDesc(e.target.value)} className={`${field} mt-1 font-serif`} />
-      </label>
-      <div className="mb-3">
-        <CoverPicker value={cover} disabled={busy} shape="square" labels={bn.shelf.cover} onChange={setCover} />
+    <>
+      <section aria-label={bn.shelf.progressLabel} className="mb-4 rounded-3xl border border-line bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_18%,var(--surface)),var(--surface))] p-5 shadow-sm">
+        <div className="flex items-end justify-between gap-3">
+          <p className="min-w-0 text-sm">
+            <span className="block truncate font-serif text-lg font-bold">{activeCategory || bn.shelf.progressLabel}</span>
+            <span className="text-muted">{bn.shelf.progress(bnNum(counts.finished), bnNum(inCategory.length))}</span>
+          </p>
+          <p className="font-serif text-4xl font-bold leading-none text-accent-text">{bnNum(percent)}%</p>
+        </div>
+        <div role="progressbar" aria-label={bn.shelf.progressLabel} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-2 overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-btn-bg transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${percent}%` }} />
+        </div>
+        <p className="mt-3 text-sm text-muted">🏆 {bn.shelf.yearCount(bnNum(finishedInYear(all, year)), bnNum(year))}</p>
+      </section>
+
+      <StatusCards label={bn.shelf.filterLabel} value={status} options={options} onChange={(s) => { setStatus(s); setQuery(""); setLimit(PAGE); }} />
+
+      <div className="mt-3 flex gap-2">
+        <label className="relative min-w-0 flex-1">
+          <span className="sr-only">{bn.shelf.searchLabel}</span>
+          <input type="search" value={query} placeholder={bn.shelf.searchPlaceholder} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} className={field} />
+        </label>
+        <select aria-label={bn.shelf.sortLabel} value={sort} onChange={(e) => setSort(e.target.value as BookSort)} className="min-h-11 rounded-xl border border-line bg-surface px-2 text-sm">
+          <option value="recent">{bn.shelf.sortRecent}</option>
+          <option value="title">{bn.shelf.sortTitle}</option>
+          <option value="author">{bn.shelf.sortAuthor}</option>
+        </select>
       </div>
-      <p className="mb-3 text-sm text-muted">{bn.shelf.addsTo(LABEL[status])}</p>
-      {err && <p role="alert" className="mb-3 text-accent-text">{err}</p>}
-      <div className="flex gap-2">
-        <button type="button" onClick={() => void submit()} aria-disabled={busy} className="min-h-11 rounded-full bg-btn-bg px-5 text-btn-tx aria-disabled:opacity-60">
-          {busy ? bn.shelf.adding : bn.shelf.add}
-        </button>
-        <button type="button" onClick={onCancel} className="min-h-11 rounded-full border border-line px-5">
-          {bn.ideas.cancel}
-        </button>
+
+      {stats.length > 0 && (
+        <div role="group" aria-label={bn.shelf.categoriesLabel} className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+          {catChip("", bn.shelf.allCategories)}
+          {stats.map((c) => catChip(c.name, `${c.name} ${bnNum(c.finished)}/${bnNum(c.total)}`))}
+        </div>
+      )}
+
+      {activeCategory && <CategoryTools key={activeCategory} name={activeCategory} count={inCategory.length} busy={busy} onChange={renameCategory} />}
+
+      <div className="mt-4">
+        {form === "one" && (
+          <BookForm
+            status={status}
+            category={activeCategory}
+            today={today}
+            known={known}
+            books={all}
+            onCancel={() => setForm("none")}
+            onAdded={(b) => { setItems((p) => [b, ...(p ?? []).filter((x) => x.id !== b.id)]); setForm("none"); }}
+          />
+        )}
+        {form === "bulk" && (
+          <BulkAdd
+            books={all}
+            onCancel={() => setForm("none")}
+            onAdded={(n) => { setForm("none"); setStatus("wishlist"); setCategory(""); setVersion((v) => v + 1); setMessage({ error: false, text: bn.shelf.bulkDone(bnNum(n)) }); }}
+          />
+        )}
+        {form === "none" && items !== undefined && !failed && (
+          <div className="space-y-2">
+            <AddToggle label={bn.shelf.addTitle} onClick={() => setForm("one")} />
+            <button type="button" onClick={() => setForm("bulk")} className={pill}>🗂️ {bn.shelf.bulkTitle}</button>
+          </div>
+        )}
       </div>
-    </section>
+
+      {failed && <p role="alert" className="mt-4 text-accent-text">{bn.shelf.loadFailed}</p>}
+      {message && <p role={message.error ? "alert" : "status"} className={`mt-4 ${message.error ? "text-accent-text" : "text-muted"}`}>{message.text}</p>}
+
+      {status === "wishlist" && !searching && !activeCategory && queue.length > 0 && (
+        <section aria-label={bn.shelf.upNextTitle} className="mt-4 rounded-2xl border border-btn-bg bg-surface p-3">
+          <h2 className="mb-1 font-serif text-lg font-bold">⭐ {bn.shelf.upNextTitle}</h2>
+          <ol>
+            {queue.map((b, i) => (
+              <li key={b.id} className="flex min-h-11 items-center gap-3 border-t border-line first:border-t-0">
+                <span className="font-serif text-lg font-bold text-accent-text">{bnNum(i + 1)}</span>
+                <span className="min-w-0 flex-1 truncate">{b.title}</span>
+                {i > 0 && (
+                  <button type="button" aria-label={bn.shelf.upNextUp(b.title)} disabled={busy} onClick={() => void moveUp(i)} className="size-11 shrink-0">↑</button>
+                )}
+                <button type="button" aria-label={`${bn.shelf.upNextRemove}: ${b.title}`} disabled={busy} onClick={() => toggleQueue(b)} className="size-11 shrink-0">✕</button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {items !== undefined && sorted.length === 0 && !failed && <EmptyState icon="library" text={searching ? bn.shelf.noMatch : bn.shelf.empty} />}
+      <ul className="mt-4 space-y-3">
+        {sorted.slice(0, limit).map((b) => (
+          <BookCard
+            key={b.id}
+            book={b}
+            busy={busy}
+            known={known}
+            showStatus={searching}
+            onTick={() => void tick(b)}
+            onStatus={(s) => void save(b)(statusPatch(b, s))}
+            onToggleQueue={() => toggleQueue(b)}
+            onSave={save(b)}
+            onDelete={() => remove(b)}
+          />
+        ))}
+      </ul>
+      {sorted.length > limit && (
+        <button type="button" onClick={() => setLimit(limit + PAGE)} className={`mt-4 w-full ${pill}`}>
+          {bn.shelf.showMore} ({bnNum(sorted.length - limit)})
+        </button>
+      )}
+
+      {undo && (
+        <div role="status" className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 shadow-lg">
+          <span className="min-w-0 flex-1 truncate text-sm">{undo.text}</span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => { const u = undo; setUndo(null); void run(() => write(u.id, u.patch)); }}
+            className="min-h-11 shrink-0 font-semibold text-accent-text"
+          >
+            {bn.shelf.undo}
+          </button>
+        </div>
+      )}
+    </>
   );
 }

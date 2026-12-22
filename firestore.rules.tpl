@@ -48,7 +48,8 @@ service cloud.firestore {
           && request.resource.data.title.size() <= 150
           && request.resource.data.ownerUid == '__OWNER_UID__'
           && request.resource.data.status in __BOOK_STATUS__
-          && request.resource.data.visibility in __BOOK_VISIBILITY__;
+          && request.resource.data.visibility in __BOOK_VISIBILITY__
+          && request.resource.data.get('category', '').size() <= 60;
     }
 
     function validTrip() {

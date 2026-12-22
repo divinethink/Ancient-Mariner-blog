@@ -1,8 +1,9 @@
 // পথ ক (owner-CSR): `books` — owner write; শুধু dashboard থেকে dynamic import।
-import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, type Firestore } from "firebase/firestore";
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from "firebase/firestore";
 import {
   BOOK_SCHEMA_VERSION,
   BookAuthorSchema,
+  BookCategorySchema,
   BookNoteSchema,
   BookNotFoundError,
   BookTitleSchema,
@@ -31,6 +32,40 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
   };
   const day = (s: string | undefined): string | undefined => (s !== undefined && isDayKey(s) ? s : undefined);
 
+  /** নতুন বইয়ের doc — সবসময় private */
+  function newDoc(input: CreateBookInput) {
+    const startDay = day(input.startDay);
+    const endDay = day(input.endDay);
+    return {
+      title: BookTitleSchema.parse(input.title),
+      author: input.author === undefined ? "" : BookAuthorSchema.parse(input.author),
+      status: BookStatus.parse(input.status),
+      visibility: "private",
+      note: input.note === undefined ? "" : BookNoteSchema.parse(input.note),
+      ...(input.category ? { category: BookCategorySchema.parse(input.category) } : {}),
+      ...(input.coverMediaId ? { coverMediaId: CoverIdSchema.parse(input.coverMediaId) } : {}),
+      ...(startDay ? { startDay } : {}),
+      ...(endDay ? { endDay } : {}),
+      ownerUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      schemaVersion: BOOK_SCHEMA_VERSION,
+    };
+  }
+
+  async function createMany(inputs: readonly CreateBookInput[]): Promise<void> {
+    const batch = writeBatch(db);
+    for (const input of inputs) batch.set(ref(input.id ?? newId()), newDoc(input));
+    await batch.commit();
+  }
+
+  async function setCategory(ids: readonly string[], category: string): Promise<void> {
+    const value = BookCategorySchema.parse(category);
+    const batch = writeBatch(db); // BOOK_LIST_MAX (৫০০) = এক batch-এর সীমা
+    for (const id of ids) batch.update(ref(id), { category: value, updatedAt: serverTimestamp() });
+    await batch.commit();
+  }
+
   async function list(): Promise<BookWithId[]> {
     // single-field order (auto index): composite লাগে না; অবস্থা-ছাঁকা client-এ
     const q = query(collection(db, "books"), orderBy("updatedAt", "desc"), limit(BOOK_LIST_MAX));
@@ -49,29 +84,14 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
     const id = input.id ?? newId();
     const existing = await get(id);
     if (existing) return existing;
-    const startDay = day(input.startDay);
-    const endDay = day(input.endDay);
-    await setDoc(ref(id), {
-      title: BookTitleSchema.parse(input.title),
-      author: input.author === undefined ? "" : BookAuthorSchema.parse(input.author),
-      status: BookStatus.parse(input.status),
-      visibility: "private",
-      note: input.note === undefined ? "" : BookNoteSchema.parse(input.note),
-      ...(input.coverMediaId ? { coverMediaId: CoverIdSchema.parse(input.coverMediaId) } : {}),
-      ...(startDay ? { startDay } : {}),
-      ...(endDay ? { endDay } : {}),
-      ownerUid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      schemaVersion: BOOK_SCHEMA_VERSION,
-    });
+    await setDoc(ref(id), newDoc(input));
     return must(id);
   }
 
   async function update(id: string, patch: BookPatch): Promise<BookWithId> {
     await must(id);
     const startDay = day(patch.startDay);
-    const endDay = day(patch.endDay);
+    const endDay = patch.endDay === null ? deleteField() : day(patch.endDay);
     await updateDoc(ref(id), {
       ...(patch.title !== undefined ? { title: BookTitleSchema.parse(patch.title) } : {}),
       ...(patch.author !== undefined ? { author: BookAuthorSchema.parse(patch.author) } : {}),
@@ -79,6 +99,9 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
       ...(patch.visibility !== undefined ? { visibility: BookVisibility.parse(patch.visibility) } : {}),
       ...(patch.note !== undefined ? { note: BookNoteSchema.parse(patch.note) } : {}),
       ...(patch.coverMediaId !== undefined ? { coverMediaId: patch.coverMediaId === null ? deleteField() : CoverIdSchema.parse(patch.coverMediaId) } : {}),
+      ...(patch.category !== undefined ? { category: BookCategorySchema.parse(patch.category) } : {}),
+      ...(patch.owned !== undefined ? { owned: patch.owned } : {}),
+      ...(patch.upNext !== undefined ? { upNext: patch.upNext === null ? deleteField() : patch.upNext } : {}),
       ...(startDay ? { startDay } : {}),
       ...(endDay ? { endDay } : {}),
       updatedAt: serverTimestamp(),
@@ -90,5 +113,5 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
     await deleteDoc(ref(id));
   }
 
-  return { list, create, update, delete: del };
+  return { list, create, createMany, setCategory, update, delete: del };
 }

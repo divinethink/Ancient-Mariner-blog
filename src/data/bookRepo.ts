@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { normalizeRaw } from "@/data/postRepo";
 import { BookStatus, BookVisibility } from "@/lib/enums";
-import { BOOK_AUTHOR_MAX, BOOK_NOTE_MAX, BOOK_TITLE_MAX, isDayKey } from "@/lib/books";
+import { BOOK_AUTHOR_MAX, BOOK_CATEGORY_MAX, BOOK_NOTE_MAX, BOOK_TITLE_MAX, isDayKey } from "@/lib/books";
 
 export const BOOK_SCHEMA_VERSION = 1;
 
@@ -11,6 +11,7 @@ export const BookTitleSchema = z.string().trim().min(1).max(BOOK_TITLE_MAX);
 export const BookAuthorSchema = z.string().trim().max(BOOK_AUTHOR_MAX);
 export const CoverIdSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 export const BookNoteSchema = z.string().trim().max(BOOK_NOTE_MAX);
+export const BookCategorySchema = z.string().trim().max(BOOK_CATEGORY_MAX);
 const DaySchema = z.string().refine(isDayKey);
 
 export const BookSchema = z.object({
@@ -20,6 +21,9 @@ export const BookSchema = z.object({
   visibility: BookVisibility.catch("private"),
   note: z.string().default(""),
   coverMediaId: z.string().regex(/^[A-Za-z0-9]{1,40}$/).optional().catch(undefined), // মলাট-ছবি = `media/{id}` (পাবলিক ছবি); পুরনো doc-এ নেই = মলাট নেই
+  category: z.string().default("").catch(""), // পুরনো doc-এ নেই = ক্যাটাগরি-হীন
+  owned: z.boolean().default(false).catch(false), // 'সংগ্রহে আছে'
+  upNext: z.number().int().optional().catch(undefined), // 'এরপর পড়ব' সারির ক্রম
   startDay: DaySchema.optional().catch(undefined),
   endDay: DaySchema.optional().catch(undefined),
   ownerUid: z.string().min(1),
@@ -45,6 +49,7 @@ export type CreateBookInput = {
   /** মলাট-ছবি (ঐচ্ছিক) — `media/{id}` */
   coverMediaId?: string;
   status: BookStatus;
+  category?: string;
   startDay?: string;
   endDay?: string;
 };
@@ -56,8 +61,13 @@ export type BookPatch = {
   note?: string;
   /** null = মলাট সরানো */
   coverMediaId?: string | null;
+  category?: string;
+  owned?: boolean;
+  /** null = সারি থেকে সরানো */
+  upNext?: number | null;
   startDay?: string;
-  endDay?: string;
+  /** null = শেষের তারিখ মোছা */
+  endDay?: string | null;
 };
 
 export class BookNotFoundError extends Error {
@@ -72,6 +82,10 @@ export interface BookRepo {
   /** সব বই, সাম্প্রতিক-সম্পাদনা আগে; সর্বোচ্চ ৫০০ */
   list(): Promise<BookWithId[]>;
   create(input: CreateBookInput): Promise<BookWithId>;
+  /** একসাথে অনেক বই — সব যোগ হবে, নইলে একটাও না (এক batch) */
+  createMany(inputs: readonly CreateBookInput[]): Promise<void>;
+  /** অনেক বইয়ের ক্যাটাগরি একসাথে বদল ("" = ক্যাটাগরি সরানো); বই মোছা হয় না */
+  setCategory(ids: readonly string[], category: string): Promise<void>;
   /** idempotent (একই মান দ্বিতীয়বার দিলে ফল একই) */
   update(id: string, patch: BookPatch): Promise<BookWithId>;
   /** না থাকলেও সফল */

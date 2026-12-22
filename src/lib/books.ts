@@ -3,11 +3,14 @@ export const BOOK_TITLE_MAX = 150;
 export const BOOK_AUTHOR_MAX = 100;
 export const BOOK_NOTE_MAX = 2000;
 export const BOOK_LIST_MAX = 500;
+export const BOOK_CATEGORY_MAX = 60;
+export const UP_NEXT_MAX = 5;
+export const BOOK_CATEGORY_PRESETS = ["সাহিত্য", "দর্শন", "ইতিহাস", "জীবনী", "প্রোডাক্টিভিটি"] as const;
 export const QUOTE_MAX = 500;
 export const QUOTE_PAGE_MAX = 20;
 export const QUOTE_LIST_MAX = 200;
 
-export type BookStatusValue = "wishlist" | "reading" | "finished";
+export type BookStatusValue = "wishlist" | "reading" | "finished" | "paused";
 
 export const isDayKey = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -18,8 +21,8 @@ export function finishedInYear(books: readonly { status: string; endDay?: string
 
 /** অবস্থা-অনুযায়ী সংখ্যা (বাছাই-chip-এর জন্য) */
 export function countByStatus(books: readonly { status: string }[]): Record<BookStatusValue, number> {
-  const out: Record<BookStatusValue, number> = { wishlist: 0, reading: 0, finished: 0 };
-  for (const b of books) if (b.status === "wishlist" || b.status === "reading" || b.status === "finished") out[b.status] += 1;
+  const out: Record<BookStatusValue, number> = { wishlist: 0, reading: 0, finished: 0, paused: 0 };
+  for (const b of books) if (Object.hasOwn(out, b.status)) out[b.status as BookStatusValue] += 1;
   return out;
 }
 
@@ -41,4 +44,70 @@ export function publicShelf<T extends { status: string; visibility: string; endD
     wishlist: pub.filter((b) => b.status === "wishlist").sort(recent),
     finished: pub.filter((b) => b.status === "finished").sort((a, b) => (b.endDay ?? "").localeCompare(a.endDay ?? "") || recent(a, b)),
   };
+}
+
+/** খোঁজ ও মিল-যাচাইয়ের জন্য: NFC, অদৃশ্য ZWJ/ZWNJ বাদ, ছোট হাতের, বাড়তি ফাঁক বাদ */
+export const foldText = (s: string): string => s.normalize("NFC").replace(/[\u200B-\u200D\u00AD]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+export const cleanCategory = (s: string): string => s.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, BOOK_CATEGORY_MAX);
+
+/** একই বই কিনা: নাম + লেখক (একই নামের ভিন্ন লেখকের বই আলাদা) */
+export const bookKey = (title: string, author = ""): string => `${foldText(title)}|${foldText(author)}`;
+
+/** ক্যাটাগরি-প্রতি মোট ও পড়া-শেষ; নাম অনুযায়ী সাজানো, ক্যাটাগরি-হীন বাদ */
+export function categoryStats(books: readonly { status: string; category: string }[]): { name: string; total: number; finished: number }[] {
+  const map = new Map<string, { name: string; total: number; finished: number }>();
+  for (const b of books) {
+    if (!b.category) continue;
+    const row = map.get(b.category) ?? { name: b.category, total: 0, finished: 0 };
+    row.total += 1;
+    if (b.status === "finished") row.finished += 1;
+    map.set(b.category, row);
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "bn"));
+}
+
+export function matchesBook(b: { title: string; author: string; category: string }, query: string): boolean {
+  const hay = foldText(`${b.title} ${b.author} ${b.category}`);
+  return foldText(query).split(" ").every((w) => hay.includes(w));
+}
+
+export type BookSort = "recent" | "title" | "author";
+export function sortBooks<T extends { title: string; author: string; createdAt: Date }>(books: readonly T[], by: BookSort): T[] {
+  if (by === "recent") return [...books].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  return [...books].sort((a, b) => a[by].localeCompare(b[by], "bn") || a.title.localeCompare(b.title, "bn"));
+}
+
+/** 'এরপর পড়ব' সারি: শুধু পড়ব-তালিকার বই, ছোট নম্বর আগে */
+export function upNextQueue<T extends { status: string; upNext?: number | undefined }>(books: readonly T[]): T[] {
+  return books.filter((b) => b.status === "wishlist" && b.upNext !== undefined).sort((a, b) => (a.upNext ?? 0) - (b.upNext ?? 0));
+}
+
+export type ListedBook = { title: string; author: string; category: string; note: string };
+
+/**
+ * পেস্ট-করা তালিকা → বই। `## ক্যাটাগরি` (বা শেষে ':') = ক্যাটাগরি; বাকি প্রতি লাইন = `নাম — লেখক | নোট`।
+ * লাইনের শুরুর ক্রমিক/বুলেট বাদ। সাধারণ হাইফেনে ভাগ হয় না (বইয়ের নামে থাকে)।
+ */
+export function parseBookList(text: string): { books: ListedBook[]; tooLong: number } {
+  const books: ListedBook[] = [];
+  let category = "";
+  let tooLong = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("#") || line.endsWith(":")) {
+      category = cleanCategory(line.replace(/^#+/, "").replace(/:$/, "").replace(/\*/g, "").replace(/^\s*[0-9০-৯]+[.)।]\s+/, ""));
+      continue;
+    }
+    const [main = "", ...rest] = line.replace(/^(?:[-*•]\s+|[0-9০-৯]+[.)।]\s+)/, "").split("|");
+    const [title = "", ...authors] = main.split(/\s+[—–]\s+/);
+    const t = title.trim();
+    const author = authors.join(" — ").trim();
+    const note = rest.join("|").trim();
+    if (!t) continue;
+    if (t.length > BOOK_TITLE_MAX || author.length > BOOK_AUTHOR_MAX || note.length > BOOK_NOTE_MAX) tooLong += 1;
+    else books.push({ title: t, author, category, note });
+  }
+  return { books, tooLong };
 }

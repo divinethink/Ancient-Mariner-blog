@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countByStatus, finishedInYear, isDayKey, publicShelf, sortFinished } from "./books";
+import { bookKey, categoryStats, countByStatus, finishedInYear, isDayKey, matchesBook, parseBookList, publicShelf, sortFinished, upNextQueue } from "./books";
 
 describe("books", () => {
   const b = [
@@ -16,7 +16,7 @@ describe("books", () => {
     expect(finishedInYear(b, 2024)).toBe(0);
   });
   it("অবস্থা-অনুযায়ী সংখ্যা; অজানা অবস্থা বাদ", () => {
-    expect(countByStatus(b)).toEqual({ wishlist: 1, reading: 1, finished: 3 });
+    expect(countByStatus(b)).toEqual({ wishlist: 1, reading: 1, finished: 3, paused: 0 });
   });
   it("শেষ-করা নতুন আগে, endDay-ছাড়া শেষে", () => {
     expect(sortFinished(b.filter((x) => x.status === "finished")).map((x) => x.endDay)).toEqual(["2026-03-01", "2025-12-31", undefined]);
@@ -41,5 +41,27 @@ describe("books", () => {
     expect(g.reading.map((x) => x.id)).toEqual(["r2", "r1"]);
     expect(g.finished.map((x) => x.id)).toEqual(["f2", "f1"]);
     expect(g.wishlist.map((x) => x.id)).toEqual(["w1"]);
+  });
+});
+
+describe("books: তালিকা ও বাছাই", () => {
+  it("পেস্ট-তালিকা: ক্যাটাগরি, ক্রমিক বাদ, লেখক ও নোট; হাইফেনে ভাগ নয়", () => {
+    const r = parseBookList("## ইতিহাস\n১. দেশে বিদেশে — সৈয়দ মুজতবা আলী\n\n- The Venture of Islam - 3 vols — হজসন | তিন খণ্ড\n1984\n" + "ক".repeat(151));
+    expect(r.books).toEqual([
+      { title: "দেশে বিদেশে", author: "সৈয়দ মুজতবা আলী", category: "ইতিহাস", note: "" },
+      { title: "The Venture of Islam - 3 vols", author: "হজসন", category: "ইতিহাস", note: "তিন খণ্ড" },
+      { title: "1984", author: "", category: "ইতিহাস", note: "" },
+    ]);
+    expect(r.tooLong).toBe(1);
+  });
+  it("মিল-যাচাই: ফাঁক, হাতের ছোট-বড় ও ZWJ উপেক্ষা; লেখক আলাদা হলে আলাদা বই", () => {
+    expect(bookKey(" Sapiens ", "A")).toBe(bookKey("sapiens", "a"));
+    expect(bookKey("ধর্ম", "ক")).not.toBe(bookKey("ধর্ম", "খ"));
+    expect(matchesBook({ title: "র\u200d্যাব", author: "", category: "" }, "র্যাব")).toBe(true);
+  });
+  it("ক্যাটাগরির হিসাব ও 'এরপর পড়ব' ক্রম", () => {
+    expect(categoryStats([{ status: "finished", category: "দর্শন" }, { status: "wishlist", category: "দর্শন" }, { status: "wishlist", category: "" }])).toEqual([{ name: "দর্শন", total: 2, finished: 1 }]);
+    const q = upNextQueue([{ status: "wishlist", upNext: 2 }, { status: "reading", upNext: 1 }, { status: "wishlist" }, { status: "wishlist", upNext: 1 }]);
+    expect(q.map((x) => x.upNext)).toEqual([1, 2]);
   });
 });
