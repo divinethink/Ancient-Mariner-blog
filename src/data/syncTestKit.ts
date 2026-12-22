@@ -22,6 +22,7 @@ export function fakeRepo(t = { now: 1000 }) {
     list: async () => [...posts.values()],
     listDiary: async (r) => [...posts.values()].filter((p) => p.contentType === "diary" && p.date !== undefined && p.date >= r.from && p.date <= r.to),
     listDiaryOn: async (d) => [...posts.values()].filter((p) => p.contentType === "diary" && p.date !== undefined && d.includes(p.date)),
+    listDiaryPage: async () => ({ items: [...posts.values()].filter((p) => p.contentType === "diary"), next: null }),
     find: async (o) => [...posts.values()].filter((p) => matchesFind(p, o)),
     create: async (i: CreatePostInput) => {
       calls.push("create");

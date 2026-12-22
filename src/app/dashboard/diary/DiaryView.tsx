@@ -85,7 +85,7 @@ function DayCell({ day, k, selected, isToday, dayEntries, onPick }: DayCellProps
 }
 
 /** এন্ট্রি তালিকা: প্রতিটি ডায়েরির পাতার চেহারায় (≤৮ লাইন প্রিভিউ); excerpt কাটা ("…") হলে 'আরও পড়ুন →'; নিচে ব্যক্তিগত/প্রকাশিত বোতাম (ট্যাপে বদল) */
-function EntryList({
+export function EntryList({
   items,
   look,
   tz,
@@ -116,7 +116,7 @@ function EntryList({
                 location={p.location}
                 period={per ? bn.diary.periods[per] : undefined}
                 night={per === "night"}
-                look={look}
+                look={p.diaryTheme ? { ...look, theme: p.diaryTheme } : look}
                 footer={
                   <span className="flex items-center justify-between gap-2">
                     <span className="flex flex-wrap items-center gap-x-3">
@@ -222,7 +222,7 @@ export function DiaryView() {
       await repo.update(
         p.id,
         next === "public"
-          ? { ...diaryVisPatch(next), diaryTheme: look.theme }
+          ? { ...diaryVisPatch(next), diaryTheme: p.diaryTheme ?? look.theme }
           : diaryVisPatch(next),
       ); // পাবলিক করার সময়ের থিম লেখার সাথে থাকে
       void triggerSiteRebuild();
@@ -448,6 +448,17 @@ export function DiaryView() {
           </p>
         )}
       </section>
+
+      <Link
+        href="/dashboard/diary/all"
+        className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 font-semibold"
+      >
+        <span className="flex items-center gap-2">
+          <Icon name="diary" size={20} />
+          {bn.diary.all.link}
+        </span>
+        <span aria-hidden className="text-muted">›</span>
+      </Link>
 
       <OnThisDay always />
 

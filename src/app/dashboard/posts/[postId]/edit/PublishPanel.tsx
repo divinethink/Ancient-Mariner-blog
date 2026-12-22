@@ -302,6 +302,7 @@ export function PublishPanel(p: Props) {
       await writeMeta(repo, { status: "draft", scheduledAt: null });
       return bn.publishPanel.savedOk;
     });
+  // প্রকাশিত লেখায় একটাই বোতাম: সেটিংস + অপ্রকাশিত সম্পাদনা (থাকলে) একসাথে
   const onUpdate = () =>
     run(async (repo) => {
       await writeMeta(repo);
@@ -552,7 +553,7 @@ export function PublishPanel(p: Props) {
               )}
               <div className="flex gap-2">
                 {published ? (
-                  <button type="button" onClick={onUpdate} disabled={busy || !meta.hasDraft} className={`${btnPrimary} flex-1`}>
+                  <button type="button" onClick={onUpdate} disabled={busy} className={`${btnPrimary} flex-1`}>
                     {busy ? bn.publishPanel.working : bn.publishPanel.update}
                   </button>
                 ) : dateIn !== "" && dateIn > maxIn ? (
@@ -564,9 +565,11 @@ export function PublishPanel(p: Props) {
                     {busy ? bn.publishPanel.working : bn.publishPanel.publish}
                   </button>
                 )}
-                <button type="button" onClick={onDone} disabled={busy} className={btnGhost}>
-                  {bn.publishPanel.done}
-                </button>
+                {!published && (
+                  <button type="button" onClick={onDone} disabled={busy} className={btnGhost}>
+                    {meta.post.status === "draft" ? bn.publishPanel.draftKeep : bn.publishPanel.done}
+                  </button>
+                )}
               </div>
             </div>
           </div>

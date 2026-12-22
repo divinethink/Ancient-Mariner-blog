@@ -34,6 +34,7 @@ import { countWords, docToText, makeExcerpt, serializeDoc } from "@/lib/editorDo
 import { newId } from "@/lib/id";
 import { IDEA_TEXT_MAX } from "@/lib/idea";
 import { useSiteTimezone } from "./SiteSettingsProvider";
+import { useDiaryLook } from "./diary/useDiaryLook";
 import { TemplatePicker } from "./TemplatePicker";
 
 type Mode = "closed" | "menu" | "notebook" | "idea" | "diary" | "templates";
@@ -67,6 +68,7 @@ const row =
 export function AddProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const tz = useSiteTimezone();
+  const { look: diaryLook } = useDiaryLook(); // ⊕ থেকে প্রকাশ করলে থিমটা লেখার সাথে থাকে
   const [mode, setMode] = useState<Mode>("closed");
   const [text, setText] = useState("");
   const [diaryText, setDiaryText] = useState("");
@@ -229,7 +231,7 @@ export function AddProvider({ children }: { children: ReactNode }) {
       let shown: "diary" | "diaryPub" | "diaryPubFailed" = "diary";
       if (diaryVis === "public") {
         try {
-          await repo.update(entryId, diaryVisPatch("public"));
+          await repo.update(entryId, { ...diaryVisPatch("public"), diaryTheme: diaryLook.theme });
           void triggerSiteRebuild();
           shown = "diaryPub";
         } catch {

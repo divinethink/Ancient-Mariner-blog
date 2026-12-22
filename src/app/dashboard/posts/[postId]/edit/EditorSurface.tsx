@@ -21,6 +21,8 @@ import { cleanTemplateName } from "@/lib/templates";
 import { useSiteTimezone } from "../../../SiteSettingsProvider";
 import { useMinWidth } from "../../../useMinWidth";
 import { ComfortPanel } from "./ComfortPanel";
+import { DiaryControls } from "./DiaryControls";
+import type { PostRepo } from "@/data/postRepo";
 import { FindBar } from "./FindBar";
 import { PublishPanel } from "./PublishPanel";
 import { useRemoteSync, type PubInfo } from "./useRemoteSync";
@@ -64,6 +66,21 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
   const [comfortOpen, setComfortOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  // উপরের ⋯ মেনু: বাইরে ট্যাপ করলে (নিচের টুলবারসহ) বা Escape চাপলে বন্ধ
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMoreOpen(false);
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
   const [findEditor, setFindEditor] = useState<Editor | null>(null); // FindBar-এর জন্য (render-এ ref পড়া নিষেধ)
   const [focus, setFocus] = useState(readFocus); // ফোকাস মোড: প্রতি-ডিভাইস পছন্দ
   const [typing, setTyping] = useState(false);
@@ -165,6 +182,34 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
       setNote(kind === "archive" ? bn.editor.status.doneArchive : bn.editor.status.doneDraft);
     } catch {
       setNote(bn.editor.status.failed);
+    } finally {
+      statusBusy.current = false;
+    }
+  }
+  /** দিনলিপির থিম/দৃশ্যমানতা বদল: আগে লেখা সিঙ্ক, তারপর লেখা — changeStatus-এর একই নিরাপদ ক্রম; সফল হলে true */
+  async function writeDiaryMeta(action: (repo: PostRepo) => Promise<PubInfo | null>, affectsSite: boolean) {
+    if (statusBusy.current) return false;
+    statusBusy.current = true;
+    try {
+      await flushAsync();
+      await engine.syncNow();
+      if (engine.status === "conflict" || engine.status === "trashed") {
+        setNote(bn.publishPanel.conflictFirst);
+        return false;
+      }
+      const next = await engine.exclusive(async (repo) => {
+        const r = await action(repo);
+        const post = await repo.get(postId);
+        if (post) await engine.adoptBase(post.updatedAt.getTime());
+        return r;
+      });
+      if (next) setPub(next);
+      if (affectsSite) await triggerSiteRebuild();
+      setNote(bn.editor.diarySaved);
+      return true;
+    } catch {
+      setNote(bn.editor.status.failed);
+      return false;
     } finally {
       statusBusy.current = false;
     }
@@ -415,7 +460,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
             </button>
           )}
           {pub.status === "published" && pub.hasUnpublished && (
-            <span className="ml-2 rounded-full bg-line px-2 py-0.5 text-xs">{bn.editor.unpublished}</span>
+            <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-line px-2 py-0.5 text-xs">{bn.editor.unpublished}</span>
           )}
         </span>
         <span className="hidden text-sm text-muted sm:inline">
@@ -456,7 +501,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
         >
           {data.diary ? bn.editor.diarySave : bn.editor.publish}
         </button>
-        <div className="relative">
+        <div ref={moreRef} className="relative">
           <button
             type="button"
             aria-label={bn.editor.moreOpen}
@@ -564,6 +609,14 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
       )}
 
       <div className="editor-col">
+        {data.diary && (
+          <DiaryControls
+            postId={postId}
+            published={pub.status === "published"}
+            currentWords={async () => (await draftStore.loadDraft(postId))?.wordCount ?? words}
+            write={writeDiaryMeta}
+          />
+        )}
         {findOpen && <FindBar editor={findEditor} onClose={() => setFindOpen(false)} />}
         <textarea
           value={title}

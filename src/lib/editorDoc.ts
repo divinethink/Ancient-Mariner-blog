@@ -140,5 +140,9 @@ export function countWords(text: string): number {
 export function makeExcerpt(text: string, max = 160): string {
   const flat = text.replace(/\s+/gu, " ").trim();
   const chars = Array.from(flat);
-  return chars.length <= max ? flat : chars.slice(0, max).join("").trimEnd() + "…";
+  if (chars.length <= max) return flat;
+  // শব্দের মাঝখানে কাটা নয়; ফাঁকা না পেলে (বা খুব আগে হলে) অক্ষর ধরেই কাটা
+  const cut = chars.slice(0, max + 1).join("");
+  const space = cut.lastIndexOf(" ");
+  return (space > cut.length / 2 ? cut.slice(0, space) : chars.slice(0, max).join("")).trimEnd() + "…";
 }

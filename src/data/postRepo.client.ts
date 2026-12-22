@@ -135,6 +135,29 @@ export function createPostRepoClient(db: Firestore, ownerUid: string): PostRepo 
     return diaryOnly(query(collection(db, "posts"), where("date", "in", keys), limit(100)));
   }
 
+  async function listDiaryPage(cursor?: unknown): Promise<{ items: PostWithId[]; next: unknown }> {
+    const SIZE = 20;
+    const items: PostWithId[] = [];
+    let after = (cursor ?? null) as QueryDocumentSnapshot<DocumentData> | null;
+    // `date` অন্য ধরনের লেখাতেও থাকতে পারে, তাই অন্তত SIZE-টা দিনলিপি না পাওয়া পর্যন্ত পরের ভাগ পড়া
+    do {
+      const col = collection(db, "posts");
+      const snap = await getDocs(
+        after ? query(col, orderBy("date", "desc"), startAfter(after), limit(SIZE)) : query(col, orderBy("date", "desc"), limit(SIZE)),
+      );
+      for (const d of snap.docs) {
+        try {
+          const p = parsePost(d.id, d.data());
+          if (p.contentType === "diary" && p.status !== "trashed") items.push(p);
+        } catch {
+          // বিকৃত doc বাদ
+        }
+      }
+      after = snap.docs.length < SIZE ? null : snap.docs[snap.docs.length - 1]!;
+    } while (after && items.length < SIZE);
+    return { items, next: after };
+  }
+
   /** `slugs/{slug}`-এর মালিক post-id; lock না থাকলে null */
   async function slugOwner(slug: string): Promise<string | null> {
     const snap = await getDoc(slugRef(slug));
@@ -363,6 +386,7 @@ export function createPostRepoClient(db: Firestore, ownerUid: string): PostRepo 
     find,
     listDiary,
     listDiaryOn,
+    listDiaryPage,
     listTrashed,
     emptyTrash,
   };

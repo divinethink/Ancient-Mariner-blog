@@ -13,6 +13,7 @@ import { getPostRepo } from "@/data/postRepo.wire";
 import { useDiaryLook } from "../../../diary/useDiaryLook";
 import { load, type State } from "../edit/PostEditor";
 import { ReadingMarks } from "./ReadingMarks";
+import type { DiaryTheme } from "@/lib/diaryLook";
 
 /**
  * লেখা পাবলিকে যেমন দেখাবে — একই `PostArticle`/allowlist-renderer; উৎস editor-এর মতোই (সর্বশেষ লোকাল অবস্থা,
@@ -21,9 +22,10 @@ import { ReadingMarks } from "./ReadingMarks";
 export function PreviewPanel({ postId }: { postId: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const { look } = useDiaryLook();
+  const { look: deviceLook } = useDiaryLook();
   // দিনলিপি হলে ডায়েরির পাতার চেহারায় দেখাতে দিন ও স্থান লাগে (শুধু পড়া; ব্যর্থ হলে সাধারণ প্রিভিউ)
-  const [diary, setDiary] = useState<{ day: string; location?: string } | null>(null);
+  const [diary, setDiary] = useState<{ day: string; location?: string; theme?: DiaryTheme } | null>(null);
+  const look = diary?.theme ? { ...deviceLook, theme: diary.theme } : deviceLook;
 
   useEffect(() => {
     let dead = false;
@@ -40,7 +42,7 @@ export function PreviewPanel({ postId }: { postId: string }) {
     getPostRepo()
       .then((r) => r.get(postId))
       .then((p) => {
-        if (!dead) setDiary(p?.contentType === "diary" && p.date ? { day: p.date, location: p.location } : null);
+        if (!dead) setDiary(p?.contentType === "diary" && p.date ? { day: p.date, location: p.location, theme: p.diaryTheme } : null);
       })
       .catch(() => undefined);
     return () => {

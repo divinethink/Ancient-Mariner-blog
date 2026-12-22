@@ -272,6 +272,8 @@ export interface PostRepo {
   listDiary(range: { from: string; to: string }): Promise<PostWithId[]>;
   /** P8a: 'এই দিনে' — নির্দিষ্ট দিনগুলোর (সর্বোচ্চ ১০) diary লেখা; trashed বাদ */
   listDiaryOn(days: string[]): Promise<PostWithId[]>;
+  /** সব দিনলিপি, নতুন তারিখ আগে, ভাগে ভাগে; `cursor` = আগের ফলের `next`; next=null ⇒ শেষ; single-field query, index লাগে না */
+  listDiaryPage(cursor?: unknown): Promise<{ items: PostWithId[]; next: unknown }>;
   /** trashed লেখা, সর্বোচ্চ ১০০টা (সাজানো UI-তে) */
   listTrashed(): Promise<PostWithId[]>;
   /** সব trashed (১০০টা/বার) মুছে ফেলা; ফল = মোছা/ব্যর্থ সংখ্যা */

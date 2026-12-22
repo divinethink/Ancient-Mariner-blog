@@ -11,7 +11,7 @@ type Props = {
   /** true হলে Esc/ব্যাকড্রপ/✕ বন্ধ (কাজ চলাকালীন) */
   busy?: boolean;
   /** নিচের স্থায়ী বার (বোতাম/সারাংশ) */
-  footer: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
 };
 
@@ -42,7 +42,7 @@ export function DiarySheet({ title, closeLabel, onClose, busy = false, footer, c
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-2">{children}</div>
-        <div className="space-y-2 border-t border-line px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">{footer}</div>
+        {footer && <div className="space-y-2 border-t border-line px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">{footer}</div>}
       </div>
     </div>
   );
