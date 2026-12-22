@@ -312,8 +312,14 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
    *  আগে সেভ শেষ করে; তারপরও ব্যর্থ হলে তবেই সতর্কতা — সফল পথে কোনো dialog নেই (Arch §১২) */
   const onBack = useCallback(
     async (e: MouseEvent) => {
+      // অ্যাপের ভেতরে আগের পাতা থাকলে সেখানেই ফেরা; সরাসরি লিংকে খুললে লাইব্রেরি
+      const canBack = !backToSite && (window as { navigation?: { canGoBack?: boolean } }).navigation?.canGoBack === true;
       if (saveState !== "saving" && saveState !== "failed") {
         flush();
+        if (canBack) {
+          e.preventDefault();
+          router.back();
+        }
         return;
       }
       e.preventDefault();
@@ -321,6 +327,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
       if (saveFailedRef.current && !confirm(bn.editor.backUnsaved)) return;
       // পাবলিক থেকে এলে সেখানেই ফেরা — পুরো-পেজ লোড (পাবলিক CSP-র জন্য); নইলে ড্যাশবোর্ড
       if (backToSite) window.location.assign(backToSite);
+      else if (canBack) router.back();
       else router.push("/dashboard");
     },
     [saveState, flush, flushAsync, router, backToSite],
