@@ -21,7 +21,8 @@ export function useCoverUrls(ids: readonly string[]): ReadonlyMap<string, string
           try {
             const m = await (await getMediaRepo()).get(id);
             const cloud = m && cloudFromUrl(m.cloudinaryUrl);
-            if (m && cloud) found.push([id, cldUrl(cloud, m.cloudinaryPublicId, { w: 320 })]);
+            const url = m && cloud ? cldUrl(cloud, m.cloudinaryPublicId, { w: 320 }) : null;
+            if (url) found.push([id, url]);
           } catch {
             asked.current.delete(id); // নেট ফিরলে আবার চেষ্টা
           }
