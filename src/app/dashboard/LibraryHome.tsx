@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { runBulkAction } from "@/data/bulk.wire";
 import type { BulkRequest, BulkSpec, BulkSummary } from "@/data/bulkRun";
 import { draftStore } from "@/data/draftStore";
@@ -481,12 +481,16 @@ export function LibraryHome() {
   }
 
   const { items, trashed, remoteFailed } = state;
-  const latest = items[0];
+  // দিনলিপির নিজের পাতা আছে — Draft/Published/All ও Continue writing-এ শুধু বাকি লেখা (Archive, Trash ও খোঁজে আগের মতোই সব)
+  const posts = items.filter((i) => i.contentType !== "diary");
+  const diaryCount = items.length - posts.length;
+  const latest = posts[0];
   const searching = active && filter !== "trash";
   const findLoading = searching && found?.key !== findKey;
   const findFailed = searching && found?.key === findKey && found.items === null;
   const base = searching ? (found?.key === findKey ? (found.items ?? []) : []) : items;
-  const shown = base.filter((it) => filter === "all" || it.rawStatus === filter);
+  const listBase = searching || filter === "archived" ? base : posts;
+  const shown = listBase.filter((it) => filter === "all" || it.rawStatus === filter);
   // select-mode: নির্বাচিত id-গুলোর অবস্থা (প্রযোজ্যতার সংখ্যা) ও 'সব' = এই দৃশ্যের নির্বাচনযোগ্য সবাই
   const known = new Map<string, PostStatus>([
     ...items.map((i) => [i.id, i.rawStatus] as const),
@@ -530,7 +534,7 @@ export function LibraryHome() {
     </span>
   );
   const countOf = (k: Filter) =>
-    k === "all" ? items.length : k === "trash" ? trashed.length : items.filter((i) => i.rawStatus === k).length;
+    k === "trash" ? trashed.length : k === "all" ? posts.length : (k === "archived" ? items : posts).filter((i) => i.rawStatus === k).length;
   // ক্রম: খসড়া, প্রকাশিত, আর্কাইভ, সব, ট্র্যাশ (শেষে)
   const chips: [Filter, string][] = [
     ["draft", bn.library.draft],
@@ -601,8 +605,8 @@ export function LibraryHome() {
     >
       <LibraryHeader
         counts={{
-          published: items.filter((i) => i.rawStatus === "published").length,
-          drafts: items.filter((i) => i.rawStatus === "draft").length,
+          published: countOf("published"),
+          drafts: countOf("draft"),
         }}
         selecting={selecting}
         selectDisabled={busy}
@@ -644,17 +648,24 @@ export function LibraryHome() {
         className="-mx-6 mb-4 flex snap-x scroll-px-6 gap-1.5 overflow-x-auto overscroll-x-contain px-6 pb-1 [mask-image:linear-gradient(to_right,#000_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {chips.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={filter === key}
-            onClick={() => pickFilter(key)}
-            className={`min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border px-4 text-sm ${
-              filter === key ? "border-transparent bg-btn-bg text-btn-tx" : "border-line"
-            }`}
-          >
-            {label} {countOf(key)}
-          </button>
+          <Fragment key={key}>
+            <button
+              type="button"
+              aria-pressed={filter === key}
+              onClick={() => pickFilter(key)}
+              className={`min-h-11 shrink-0 snap-start whitespace-nowrap rounded-full border px-4 text-sm ${
+                filter === key ? "border-transparent bg-btn-bg text-btn-tx" : "border-line"
+              }`}
+            >
+              {label} {countOf(key)}
+            </button>
+            {/* ফিল্টার নয় — দিনলিপি পাতায় যায় */}
+            {key === "published" && (
+              <Link href="/dashboard/diary" className="inline-flex min-h-11 shrink-0 snap-start items-center whitespace-nowrap rounded-full border border-line px-4 text-sm">
+                {bn.diary.title} {bnNum(diaryCount)} →
+              </Link>
+            )}
+          </Fragment>
         ))}
       </div>
       {desktop && filter !== "trash" && (
