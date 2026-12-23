@@ -11,6 +11,7 @@ import { getSiteSettingsRepo } from "@/data/siteSettingsRepo.wire";
 import { getTaxonomyRepo } from "@/data/taxonomyRepo.wire";
 import type { TermWithId } from "@/data/taxonomyRepo";
 import { ItemCard } from "@/components/ui/ItemCard";
+import { Toggle } from "@/components/ui/Toggle";
 import { bn } from "@/i18n/bn";
 import {
   FOOTER_LINKS_MAX,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/menu";
 import { footerLinkError, menuRowError, moveAt, removeAt, seedMenu, withType } from "@/lib/menuEdit";
 import { DEFAULT_DESIGN } from "@/lib/design";
+import { ALL_SHELF_SECTIONS, type ShelfVisibility } from "@/lib/books";
 import { DEFAULT_HOME, DEFAULT_SIDEBAR, LAYOUT_TITLE_MAX, cleanTitles, resolveLayout } from "@/lib/layout";
 import { LINK_LABEL_MAX, facebookError, siteLinkError, toggleAt, type SiteLink } from "@/lib/layoutEdit";
 import { LINKS_MAX, URL_MAX } from "@/lib/siteSettings";
@@ -54,6 +56,7 @@ const rowsOf = (s: SiteSettings) => ({
   fb: s.socialLinks.facebook,
   siteLinks: s.links.map((l) => withKey(l)),
   design: s.design,
+  shelf: s.shelfSections ?? ALL_SHELF_SECTIONS,
 });
 
 export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
@@ -70,6 +73,7 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
   const [fb, setFb] = useState("");
   const [siteLinks, setSiteLinks] = useState<Row<SiteLink>[]>([]);
   const [design, setDesign] = useState<SiteSettings["design"]>(DEFAULT_SETTINGS.design);
+  const [shelf, setShelf] = useState<ShelfVisibility>(ALL_SHELF_SECTIONS);
   const [openK, setOpenK] = useState<number | null>(null); // কোন সারি খোলা (শুধু চেহারা)
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -85,6 +89,7 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
     setFb(r.fb);
     setSiteLinks(r.siteLinks);
     setDesign(r.design);
+    setShelf(r.shelf);
   };
 
   // সেটিং লোড ব্যর্থ হলে ফর্ম দেখানো হয় না (ডিফল্ট দিয়ে আসল মেনু ভুলে মুছে না যাওয়ার জন্য); পেজ/ক্যাটাগরি ব্যর্থ হলে শুধু 'লিংক' ধরন চলে
@@ -110,6 +115,7 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
         setFb(r.fb);
         setSiteLinks(r.siteLinks);
         setDesign(r.design);
+        setShelf(r.shelf);
       } catch {
         if (!dead) setLoad({ kind: "error" });
       }
@@ -155,8 +161,8 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
   const saved = load.saved;
   const fbOut = fb.trim();
   const dirty =
-    JSON.stringify({ m: saved.menu, f: saved.footer, s: sidebarOf(saved), h: homeOf(saved), b: saved.socialLinks.facebook, l: saved.links, d: saved.design }) !==
-    JSON.stringify({ m: menuOut, f: footOut, s: cleanTitles(sidebar), h: home, b: fbOut, l: linksOut, d: design });
+    JSON.stringify({ m: saved.menu, f: saved.footer, s: sidebarOf(saved), h: homeOf(saved), b: saved.socialLinks.facebook, l: saved.links, d: saved.design, sh: saved.shelfSections ?? ALL_SHELF_SECTIONS }) !==
+    JSON.stringify({ m: menuOut, f: footOut, s: cleanTitles(sidebar), h: home, b: fbOut, l: linksOut, d: design, sh: shelf });
   const hasErr =
     menu.some((m) => menuRowError(m)) ||
     footLinks.some((l) => footerLinkError(l)) ||
@@ -171,7 +177,8 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
     design.palette === DEFAULT_DESIGN.palette &&
     design.accent === DEFAULT_DESIGN.accent &&
     design.fontPair === DEFAULT_DESIGN.fontPair &&
-    design.cardStyle === DEFAULT_DESIGN.cardStyle;
+    design.cardStyle === DEFAULT_DESIGN.cardStyle &&
+    shelf.reading && shelf.finished && shelf.wishlist;
   const edit = () => setMsg(null);
 
   async function save() {
@@ -189,6 +196,7 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
         socialLinks: { ...latest.socialLinks, facebook: fbOut },
         links: linksOut,
         design,
+        shelfSections: shelf,
       });
       setSettings(next);
       apply(next);
@@ -538,6 +546,13 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
         <section className="space-y-4" aria-label={t.tabSidebar}>
           <p className="text-sm text-muted">{t.sidebarHint}</p>
           {layoutList(sidebar, setSidebar, t.widgets, t.tabSidebar, true)}
+          <div className="rounded-2xl border border-line bg-surface p-4">
+            <h2 className="font-semibold">{t.shelfTitle}</h2>
+            <p className="mb-2 text-sm text-muted">{t.shelfHint}</p>
+            {(["reading", "finished", "wishlist"] as const).map((k) => (
+              <Toggle key={k} label={t.shelfParts[k]} checked={shelf[k]} onChange={(v) => { edit(); setShelf((p) => ({ ...p, [k]: v })); }} />
+            ))}
+          </div>
           <label className="block">
             {t.fbLabel}
             <input
@@ -663,6 +678,7 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
             setSidebar(resolveLayout([], DEFAULT_SIDEBAR));
             setHome(resolveLayout([], DEFAULT_HOME));
             setDesign((d) => ({ ...d, ...DEFAULT_DESIGN })); // লোগো/ব্যানার অক্ষত
+            setShelf(ALL_SHELF_SECTIONS);
           }}
         />
         {dirty && !msg && <span className="text-sm text-muted">{t.unsaved}</span>}

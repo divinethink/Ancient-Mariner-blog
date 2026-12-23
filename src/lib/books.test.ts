@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookKey, categoryStats, countByStatus, finishedInYear, isDayKey, matchesBook, parseBookList, publicShelf, sortFinished, stripMarkNote, upNextQueue, parseGoal } from "./books";
+import { bookKey, categoryStats, countByStatus, finishedInYear, isDayKey, matchesBook, parseBookList, publicShelf, sortFinished, stripMarkNote, upNextQueue, parseGoal, shownShelf } from "./books";
 
 describe("books", () => {
   const b = [
@@ -87,5 +87,13 @@ describe("parseGoal", () => {
     expect(parseGoal("১০০০")).toBeNull();
     expect(parseGoal("-3")).toBeNull();
     expect(parseGoal("abc")).toBeNull();
+  });
+});
+
+describe("shownShelf", () => {
+  const groups = { reading: [1], finished: [2], wishlist: [3] };
+  it("সেটিং না থাকলে সব; বন্ধ অংশ খালি", () => {
+    expect(shownShelf(groups)).toEqual(groups);
+    expect(shownShelf(groups, { reading: true, finished: false, wishlist: false })).toEqual({ reading: [1], finished: [], wishlist: [] });
   });
 });

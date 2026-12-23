@@ -141,3 +141,16 @@ export function parseBookList(text: string): { books: ListedBook[]; tooLong: num
   }
   return { books, tooLong };
 }
+
+/** পাবলিক সাইটে তাকের কোন অংশ দেখাবে (শুধু প্রদর্শন; বই গোপন রাখতে বইটিই প্রাইভেট করতে হয়) */
+export type ShelfVisibility = { reading: boolean; finished: boolean; wishlist: boolean };
+export const ALL_SHELF_SECTIONS: ShelfVisibility = { reading: true, finished: true, wishlist: true };
+
+/** বন্ধ অংশের তালিকা খালি করে দেয়; সেটিং না থাকলে সব দেখায় */
+export function shownShelf<T>(groups: { reading: T[]; finished: T[]; wishlist: T[] }, show: ShelfVisibility = ALL_SHELF_SECTIONS) {
+  return {
+    reading: show.reading ? groups.reading : [],
+    finished: show.finished ? groups.finished : [],
+    wishlist: show.wishlist ? groups.wishlist : [],
+  };
+}
