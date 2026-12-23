@@ -20,6 +20,16 @@ import { ShelfCover } from "./ShelfBooks";
 import type { PublicMedia } from "@/data/mediaRepo";
 
 const RECENT_COUNT = 5;
+/** সাইডবারের দিনলিপি-পঞ্জিকার বাড়তি সাজ (শুধু এখানে; /diary পাতার পঞ্জিকা অপরিবর্তিত) */
+const calendarPanel = [
+  "overflow-hidden rounded-3xl border border-line bg-surface px-2 pb-3 shadow-[0_14px_30px_-22px_rgba(0,0,0,.55)]",
+  // মাসের নাম ও তীর: রঙিন ফিতা
+  "[&_[data-diary-cal]>div]:-mx-2 [&_[data-diary-cal]>div]:mb-2 [&_[data-diary-cal]>div]:bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_22%,var(--surface)),color-mix(in_srgb,var(--accent)_8%,var(--surface)))]",
+  "[&_[data-diary-cal]>div]:px-2 [&_[data-diary-cal]>div]:py-2 [&_[data-diary-cal]>div]:font-serif [&_[data-diary-cal]>div]:text-lg [&_[data-diary-cal]>div]:text-accent-text",
+  "[&_[data-diary-cal]>div>*:not(:nth-child(2))]:rounded-full [&_[data-diary-cal]>div>*:not(:nth-child(2))]:bg-surface [&_[data-diary-cal]>div>a]:shadow-sm",
+  "[&_thead_th]:border-b [&_thead_th]:border-line [&_thead_th]:pb-2 [&_td]:h-11",
+  "[&_p]:justify-center [&_p]:border-t [&_p]:border-line [&_p]:pt-3",
+].join(" ");
 const box = "rounded-2xl border border-line bg-surface p-4";
 const row = "inline-flex min-h-11 w-full items-center justify-between gap-2";
 /** তালিকা-widget: সারির মাঝে পাতলা রেখা (শেষ সারি বাদে); রং থিম-টোকেন `line` */
@@ -95,9 +105,13 @@ function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], po
       if (!diary || !last) return null;
       return (
         <Box title={ti(bn.public.calendarTitle)}>
-          <DiaryCalendar view={buildDiaryMonth(diary.words, last.slice(0, 7))} timeZone={diary.tz} />
-          <DiaryEntries day={last} entries={diary.byDay.get(last) ?? []} preview look={lookFromSettings(s)} />
-          <Link href={DIARY_PATH} prefetch={false} className="mt-2 inline-flex min-h-11 items-center text-accent-text underline">
+          <div className={calendarPanel}>
+            <DiaryCalendar view={buildDiaryMonth(diary.words, last.slice(0, 7))} timeZone={diary.tz} />
+          </div>
+          <div className="[&_.dpage]:shadow-[0_14px_30px_-18px_rgba(0,0,0,.55)]">
+            <DiaryEntries day={last} entries={diary.byDay.get(last) ?? []} preview look={lookFromSettings(s)} />
+          </div>
+          <Link href={DIARY_PATH} prefetch={false} className="mt-4 flex min-h-12 items-center justify-center rounded-full bg-btn-bg px-4 font-semibold text-btn-tx shadow-[0_8px_18px_-10px_rgba(0,0,0,.55)]">
             {bn.public.diaryAll} →
           </Link>
         </Box>
@@ -239,6 +253,8 @@ export const hasFollowWidget = (s: SiteSettings): boolean =>
 export function sidebarContent(s: SiteSettings, scopes: readonly Scope[], popular: readonly PopularRow[], diary?: PublicDiary, shelf: readonly BookWithId[] = [], media?: ReadonlyMap<string, PublicMedia>): ReactNode {
   const blocks = resolveLayout(s.layout.sidebar, DEFAULT_SIDEBAR)
     .filter((w) => w.enabled)
+    // ইমেইল-সাবস্ক্রাইব (follow) সবসময় সবার নিচে (owner-সিদ্ধান্ত ২০২৬-১২-২৩)
+    .sort((a, b) => Number(a.id === "follow") - Number(b.id === "follow"))
     .flatMap((w) => {
       const b = widget(w.id, s, scopes, popular, diary, w.title, shelf, media);
       return b ? [<div key={w.id}>{b}</div>] : [];
