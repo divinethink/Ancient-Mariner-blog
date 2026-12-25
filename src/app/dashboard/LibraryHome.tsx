@@ -73,7 +73,11 @@ async function loadItems(): Promise<Loaded> {
   const [locals, remote] = await Promise.all([
     draftStore.listDrafts().catch(() => []),
     getPostRepo()
-      .then(async (r) => ({ posts: await r.list({ all: true }), trashedPosts: await r.listTrashed() }))
+      .then(async (r) => {
+        // দুটো read একসাথে — একটার পর একটা করলে অপেক্ষা যোগ হয়
+        const [posts, trashedPosts] = await Promise.all([r.list({ all: true }), r.listTrashed()]);
+        return { posts, trashedPosts };
+      })
       .catch(() => null),
   ]);
   const now = Date.now();

@@ -7,11 +7,17 @@ import { setOwnerHint } from "@/lib/ownerHint";
 let authPromise: Promise<Auth> | undefined;
 function getAuthInstance(): Promise<Auth> {
   authPromise ??= (async () => {
-    const [{ getApp, getApps, initializeApp }, { getAuth }] = await Promise.all([
+    const [{ getApp, getApps, initializeApp }, fb] = await Promise.all([
       import("firebase/app"),
       import("firebase/auth"),
     ]);
-    return getAuth(getApps().length ? getApp() : initializeApp(getFirebaseConfig()));
+    const app = getApps().length ? getApp() : initializeApp(getFirebaseConfig());
+    // popup-এর সরঞ্জাম (Google iframe) শুধু /login-এ লাগে। `getAuth` মোবাইলে সেটা আগে লোড করে তবে সেশন জানায়,
+    // তাতে ড্যাশবোর্ডের "যাচাই হচ্ছে…" দেরি হত। persistence `getAuth`-এর মতোই, তাই লগইন বহাল থাকে।
+    if (location.pathname === "/login") return fb.getAuth(app);
+    return fb.initializeAuth(app, {
+      persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence, fb.browserSessionPersistence],
+    });
   })().catch((e) => {
     authPromise = undefined;
     throw e;
@@ -38,7 +44,7 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     const [auth, fb] = await Promise.all([getAuthInstance(), import("firebase/auth")]);
     const provider = new fb.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    const cred = await fb.signInWithPopup(auth, provider);
+    const cred = await fb.signInWithPopup(auth, provider, fb.browserPopupRedirectResolver);
     const res = await post("/api/auth/session", { idToken: await cred.user.getIdToken() });
     if (res.ok) {
       setOwnerHint(true);
