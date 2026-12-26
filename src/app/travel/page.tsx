@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DistrictZoomMap } from "@/components/DistrictZoomMap";
 import { PublicShell } from "@/components/public/PublicShell";
 import { safeSiteUrl } from "@/components/public/worksRoute";
-import { DISTRICT_PATHS, MAP_VIEWBOX } from "@/app/dashboard/trips/districtPaths";
 import { hasDefaultOgImage } from "@/data/publicAssets";
 import { getPublicSettings } from "@/data/publicSnapshot";
 import { getPublicTravel } from "@/data/travelSnapshot";
@@ -47,13 +47,7 @@ export default async function TravelPage() {
         <>
           <figure className="mt-5 overflow-hidden rounded-3xl border border-line bg-surface p-4 shadow-sm">
             {travel.sections.been && <p className="text-center font-serif text-lg font-bold">{bn.public.travelCount(bnNum(travel.been.length), bnNum(DISTRICT_COUNT))}</p>}
-            <svg viewBox={MAP_VIEWBOX} role="img" aria-label={bn.public.travelMap} className="mx-auto mt-2 block w-full max-w-md">
-              {DISTRICTS.map((d) => (
-                <path key={d.id} d={DISTRICT_PATHS[d.id]} fill={TRAVEL_FILL[kind(d.id)]} stroke="var(--surface)" strokeWidth={1.5} strokeLinejoin="round">
-                  <title>{d.name}</title>
-                </path>
-              ))}
-            </svg>
+            <DistrictZoomMap fills={Object.fromEntries(DISTRICTS.map((d) => [d.id, TRAVEL_FILL[kind(d.id)]]))} label={bn.public.travelMap} />
             <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted">
               {shown.map((k) => (
                 <span key={k} className="flex items-center gap-1.5">
