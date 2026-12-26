@@ -10,12 +10,15 @@ import { StatusCards, type StatusCardOption } from "@/components/ui/StatusCards"
 import type { TripWithId } from "@/data/tripRepo";
 import { getTripRepo } from "@/data/tripRepo.wire";
 import { getPostRepo } from "@/data/postRepo.wire";
+import { getPublicTravelRepo } from "@/data/publicTravel.wire";
+import { triggerSiteRebuild } from "@/data/rebuildClient";
 import { bn } from "@/i18n/bn";
 import { dayKey } from "@/lib/datetime";
 import { DIVISIONS, districtName, districtSets, inDivision, type Division } from "@/lib/districts";
 import { EMPTY_BODY } from "@/lib/editorDoc";
 import type { TripStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
+import { TRAVEL_KEYS, buildPublicTravel, sameTravel } from "@/lib/publicTravel";
 import { TRIP_NOTE_MAX, TRIP_PLACE_MAX, beenInYear, formatTaka, matchesTrip, parseCost, groupByYear, sortBeen, sortPlanned, totalCost, visitDay } from "@/lib/trips";
 import { Stars, StarInput } from "../shelf/Stars";
 import { ConfirmButton } from "../ConfirmButton";
@@ -66,6 +69,25 @@ export function TripView() {
       dead = true;
     };
   }, [version]);
+
+  const [publicFailed, setPublicFailed] = useState(false);
+  // পাবলিক পাতা চালু থাকলে জেলা বদলানোর পর তার কপি মিলিয়ে নেওয়া (বদল না থাকলে কিছু লেখা হয় না)
+  useEffect(() => {
+    if (!items || failed) return;
+    void (async () => {
+      try {
+        const repo = await getPublicTravelRepo();
+        const current = await repo.get();
+        if (!TRAVEL_KEYS.some((k) => current.sections[k])) return;
+        const next = buildPublicTravel(items, current.sections);
+        if (sameTravel(current, next)) return;
+        await repo.set(next);
+        setPublicFailed(!(await triggerSiteRebuild()));
+      } catch {
+        setPublicFailed(true);
+      }
+    })();
+  }, [items, failed]);
 
   const reload = () => setVersion((v) => v + 1);
   const all = items ?? [];
@@ -219,6 +241,7 @@ export function TripView() {
       </div>
       {items !== undefined && !failed && <BulkDistricts visited={visited} onAdd={async (ids) => { try { await addDistricts(ids); } finally { reload(); } }} />}
       {failed && <p role="alert" className="mt-4 text-accent-text">{bn.trips.loadFailed}</p>}
+      {publicFailed && <p role="alert" className="mt-4 text-accent-text">{bn.trips.publicFailed}</p>}
       {actionErr && <p role="alert" className="mt-4 text-accent-text">{bn.trips.actionFailed}</p>}
       {items !== undefined && list.length === 0 && !failed && <EmptyState icon="globe" text={inStatus.length === 0 ? bn.trips.empty : bn.trips.noMatch} />}
       {filter === "been" && total > 0 && <p className="mt-4 text-sm text-muted">💰 {bn.trips.total(formatTaka(total))}</p>}

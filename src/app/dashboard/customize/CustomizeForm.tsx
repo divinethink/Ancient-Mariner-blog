@@ -31,6 +31,7 @@ import { LINKS_MAX, URL_MAX } from "@/lib/siteSettings";
 import { useSiteSettings } from "../SiteSettingsProvider";
 import { ConfirmButton } from "../ConfirmButton";
 import { DesignTab } from "./DesignTab";
+import { PublicTravelCard } from "./PublicTravelCard";
 
 type Load = { kind: "loading" } | { kind: "error" } | { kind: "ready"; saved: SiteSettings };
 type Row<T> = T & { k: number }; // স্থির key — ক্রম বদলালে input-ফোকাস/মান গুলিয়ে না যাওয়ার জন্য
@@ -553,6 +554,7 @@ export function CustomizeForm({ initialTab }: { initialTab?: Tab }) {
               <Toggle key={k} label={t.shelfParts[k]} checked={shelf[k]} onChange={(v) => { edit(); setShelf((p) => ({ ...p, [k]: v })); }} />
             ))}
           </div>
+          <PublicTravelCard />
           <label className="block">
             {t.fbLabel}
             <input

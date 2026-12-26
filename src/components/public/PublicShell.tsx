@@ -10,6 +10,8 @@ import { getPopular } from "@/data/popularSnapshot";
 import { getPublicDiary } from "@/data/publicDiary";
 import { getPublicScopes } from "@/data/publicLists";
 import { getPublicShelf } from "@/data/shelfSnapshot";
+import { getPublicTravel } from "@/data/travelSnapshot";
+import { TRAVEL_PATH, hasTravel } from "@/lib/publicTravel";
 import { getPublicPages, getPublicSettings, getPublicMedia } from "@/data/publicSnapshot";
 import { bn } from "@/i18n/bn";
 import { headFontStyle } from "@/lib/design";
@@ -40,6 +42,7 @@ function NavLink({ l, className }: { l: ResolvedLink; className: string }) {
 /** home=true: header = ব্যানার (সবার উপরে) → নাম+স্লোগান (`hero`; মোবাইলে ডানে ☰) → ডেস্কটপে নেভ বার। অন্য পেজে সাইটের নাম + নেভ। ≥৯০০px-এ পুরো সাইট ওয়ার্ডপ্রেসের মতো একটি বক্স-পেজে (ধাপ ১) */
 export async function PublicShell({ children, sidebar = false, home = false, banner = null, hero = null }: { children: ReactNode; sidebar?: boolean; home?: boolean; banner?: ReactNode; hero?: ReactNode }) {
   const [settings, scopes, pages, popular, diary, shelf, media] = await Promise.all([getPublicSettings(), getPublicScopes(), getPublicPages(), getPopular(), getPublicDiary(), getPublicShelf(), getPublicMedia()]);
+  const showTravel = hasTravel(await getPublicTravel());
   // default মেনু/footer: শুধু published system পেজের লিংক
   const about = pages.find((p) => p.slug === "about");
   const privacy = pages.find((p) => p.slug === "privacy");
@@ -55,9 +58,18 @@ export async function PublicShell({ children, sidebar = false, home = false, ban
   const foot = resolveFooter(settings.footer, `© ${settings.siteTitle}`);
   const childrenOf = (id: string) => cats.filter((s) => s.term?.parentCategoryId === id);
   // header-মেনু: ≥৭৬০px-এ ইনলাইন, <৭৬০px-এ ☰ মেনুর ভেতরে (একই লিংক-তালিকা)
+  const travelLink = (cls: string) =>
+    showTravel && !custom?.some((l) => l.href === TRAVEL_PATH) ? (
+      <Link href={TRAVEL_PATH} prefetch={false} className={cls}>
+        {bn.public.travelTitle}
+      </Link>
+    ) : null;
   const links = (cls: string) =>
     custom ? (
-      custom.map((l, i) => <NavLink key={`${i}-${l.href}`} l={l} className={cls} />)
+      <>
+        {custom.map((l, i) => <NavLink key={`${i}-${l.href}`} l={l} className={cls} />)}
+        {travelLink(cls)}
+      </>
     ) : (
       <>
               <Link href="/" prefetch={false} className={cls}>
@@ -96,6 +108,7 @@ export async function PublicShell({ children, sidebar = false, home = false, ban
                   {bn.public.diaryNav}
                 </Link>
               )}
+              {travelLink(cls)}
               {about && (
                 <Link href={pagePath(about.slug)} prefetch={false} className={cls}>
                   {about.title}

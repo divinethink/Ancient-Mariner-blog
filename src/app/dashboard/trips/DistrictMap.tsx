@@ -4,15 +4,10 @@ import { useState, type ReactNode } from "react";
 import type { TripWithId } from "@/data/tripRepo";
 import { bn } from "@/i18n/bn";
 import { DISTRICTS, DISTRICT_COUNT, districtName, districtSets, divisionProgress } from "@/lib/districts";
+import { TRAVEL_FILL } from "@/lib/publicTravel";
 import { DISTRICT_PATHS, MAP_VIEWBOX } from "./districtPaths";
 
 const bnNum = (n: number) => n.toLocaleString("bn-BD", { useGrouping: false });
-const FILL = {
-  been: "var(--btn-bg)",
-  planned: "color-mix(in srgb, var(--btn-bg) 60%, var(--surface))",
-  wish: "color-mix(in srgb, var(--btn-bg) 28%, var(--surface))",
-  none: "color-mix(in srgb, var(--text) 10%, var(--surface))",
-};
 
 /** ঘোরা জেলার মানচিত্র ও অগ্রগতি। শুধু owner-এর dashboard-এ */
 export function DistrictMap({ trips, onMark, children }: { trips: readonly TripWithId[]; onMark: (id: string) => void; children?: ReactNode }) {
@@ -40,7 +35,7 @@ export function DistrictMap({ trips, onMark, children }: { trips: readonly TripW
           <path
             key={d.id}
             d={DISTRICT_PATHS[d.id]}
-            fill={FILL[kind(d.id)]}
+            fill={TRAVEL_FILL[kind(d.id)]}
             stroke={picked === d.id ? "var(--text)" : "var(--surface)"}
             strokeWidth={picked === d.id ? 4 : 1.5}
             strokeLinejoin="round"
@@ -55,7 +50,7 @@ export function DistrictMap({ trips, onMark, children }: { trips: readonly TripW
       <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-5 py-2 text-xs text-muted">
         {(["been", "planned", "wish", "none"] as const).map((k) => (
           <span key={k} className="flex items-center gap-1.5">
-            <span aria-hidden className="size-3 rounded-sm" style={{ background: FILL[k] }} />
+            <span aria-hidden className="size-3 rounded-sm" style={{ background: TRAVEL_FILL[k] }} />
             {LABEL[k]}
           </span>
         ))}

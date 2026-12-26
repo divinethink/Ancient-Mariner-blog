@@ -19,6 +19,8 @@ import { getPublicWorksSource, type PublicWorks } from "../src/data/worksRepo.se
 import { writeWorks } from "../src/data/worksSnapshot";
 import { getPublicShelfSource } from "../src/data/shelfRepo.server";
 import { writeShelf } from "../src/data/shelfSnapshot";
+import { readPublicTravelRemote } from "../src/data/publicTravel.server";
+import { writeTravel } from "../src/data/travelSnapshot";
 import type { BookWithId } from "../src/data/bookRepo";
 
 /** 'পঠিত' (P11a-২): D1 থেকে শেষ ৩০ দিনের top-N। যেকোনো ব্যর্থতায় খালি — widget লুকানো, build কখনো থামে না (ভিউ-গণনা সাইটের মূল কাজ নয়) */
@@ -54,6 +56,7 @@ async function main() {
     console.warn("⚠️ পড়ার তাক পড়া যায়নি (403 — rules deploy হয়নি?) — তাক ছাড়া এগোচ্ছি");
   }
   await writeShelf(shelf);
+  await writeTravel(await readPublicTravelRemote());
   console.log(`✅ পড়ার তাক: ${shelf.length}টি পাবলিক বই`);
   // P6-৩ক/P8a-২: শুধু published লেখার cover + gallery id (প্রতি id-তে ১ read; না-পাওয়া/private বাদ, আসল নেট-ত্রুটিতে build থামে)
   const coverIds = [...new Set([...mediaIdsOf(posts), ...mediaIdsOf(unlisted), ...mediaIdsOf(pages), ...designMediaIds(settings.design), ...shelf.flatMap((b) => (b.coverMediaId ? [b.coverMediaId] : []))])]; // + P9b-২ logo/banner + পাবলিক বইয়ের মলাট
