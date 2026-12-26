@@ -18,9 +18,9 @@ function CategoryLabel({ l }: { l: CardLink }) {
 /** কবিতার চরণ — প্রতিটি আলাদা লাইনে */
 export function PoemLines({ lines, className = "" }: { lines: readonly string[]; className?: string }) {
   return (
-    <p className={`font-serif leading-loose ${className}`}>
+    <p className={`font-serif leading-relaxed ${className}`}>
       {lines.map((l, i) => (
-        <span key={i} className="line-clamp-1 block">
+        <span key={i} className="line-clamp-1">
           {l}
         </span>
       ))}
@@ -70,7 +70,7 @@ export function PostCard({ c, compact = false }: { c: CardView; compact?: boolea
           </Link>
         </h3>
         {poem && <PoemLines lines={poem} className="mt-2" />}
-        <p className="mt-1 text-sm text-muted">
+        <p className={`${poem ? "mt-4" : "mt-1"} text-sm text-muted`}>
           {c.dateISO && <time dateTime={c.dateISO}>{c.dateLabel}</time>}
           {!poem && c.minutes > 0 && ` · ${bn.public.readMinutes(c.minutes)}`}
         </p>

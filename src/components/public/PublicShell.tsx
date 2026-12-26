@@ -123,7 +123,7 @@ export async function PublicShell({ children, sidebar = false, home = false, ban
   // ≥৯০০px: ওয়ার্ডপ্রেসের মতো বক্স-পেজ (surface রঙ + বর্ডার); ছোট পর্দায় আগের মতো
   const sheet = "min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-line min-[900px]:bg-surface";
   return (
-    <div className={`${wrap} ${sheet}`}>
+    <div className={`public-page ${wrap} ${sheet}`}>
       <Analytics />
       {/* feed-reader/ব্রাউজারের স্বয়ংক্রিয় শনাক্তি (React 19 <head>-এ তোলে) */}
       <link rel="alternate" type="application/rss+xml" title={settings.siteTitle} href={FEED_PATH} />

@@ -80,7 +80,7 @@ export default async function Home() {
         if (id === "featured") return featured ? <section key={id} className="mt-6"><FeaturedCard c={featured} /></section> : null;
         return (
           <section key={id}>
-            <h2 className="mb-4 mt-8 font-serif text-xl font-bold">{bn.public.latest}</h2>
+            <h2 className="relative mb-5 mt-8 pb-2 font-serif text-xl font-bold text-accent-text after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-10 after:rounded-full after:bg-accent">{bn.public.latest}</h2>
             {all.length === 0 ? <p className="text-muted">{bn.public.empty}</p> : recent.length > 0 && <PostCardList cards={recent} />}
             {blogScope && hasMore && <LoadMore scopeKey={blogScope.key} chunks={chunks.length} initial={initialMore} exclude={[...shownIds, ...(featured ? [featured.id] : [])]} />}
           </section>

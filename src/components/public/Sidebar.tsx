@@ -187,12 +187,13 @@ function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], po
       const cats = scopes.filter((x) => x.kind === "category" && x.term && !x.term.parentCategoryId);
       return cats.length ? (
         <Box title={ti(bn.public.categoriesTitle)}>
-          <ul className="grid grid-cols-2 gap-2">
+          <ul className={list}>
             {cats.map((c) => (
-              <li key={c.key} className="flex">
-                <Link href={c.path} prefetch={false} className={`${row} rounded-2xl border border-line px-3 py-1.5 leading-snug`}>
-                  <span>{c.term?.name}</span>
-                  <span className="text-sm text-muted">{c.cards.length.toLocaleString("bn-BD")}</span>
+              <li key={c.key}>
+                <Link href={c.path} prefetch={false} className={`${row} min-h-13 gap-3 py-1`}>
+                  <span aria-hidden="true" className="size-1.5 shrink-0 rotate-45 bg-accent" />
+                  <span className="min-w-0 flex-1">{c.term?.name}</span>
+                  <span className="min-w-9 rounded-full bg-bg px-2 py-0.5 text-center text-sm text-accent-text">{c.cards.length.toLocaleString("bn-BD")}</span>
                 </Link>
               </li>
             ))}

@@ -320,6 +320,12 @@ main:has(.dash-shell) {
   text-align: center;
   line-height: 1.9;
 }
+/* পাবলিক পাতার শান্ত পটভূমি: উপরে একটু হালকা, নিচে থিমের রং (ডার্ক ও AMOLED অপরিবর্তিত) */
+:is([data-theme="light"], [data-theme="sepia"], [data-theme="warm"]) body:has(.public-page) {
+  background-image: linear-gradient(color-mix(in srgb, white 55%, var(--bg)), var(--bg) 100vh);
+  background-repeat: no-repeat;
+}
+
 /* কবিতার শুরু ও শেষের অলংকরণ */
 .poem-orn {
   display: flex;

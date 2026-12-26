@@ -716,7 +716,7 @@ export const bn = {
     subscribeLinkCta: "ইমেইলে সাবস্ক্রাইব করুন",
     followFacebook: "ফেসবুকে ফলো",
     recentTitle: "সাম্প্রতিক লেখা",
-    popularTitle: "পঠিত",
+    popularTitle: "জনপ্রিয় লেখা",
     featuredLabel: "নির্বাচিত লেখা",
     readMore: "আরও পড়ুন",
     blog: "ব্লগ",
