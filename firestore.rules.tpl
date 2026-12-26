@@ -65,7 +65,9 @@ service cloud.firestore {
           && (!('costTaka' in request.resource.data)
               || (request.resource.data.costTaka is int && request.resource.data.costTaka >= 0))
           && (!('districts' in request.resource.data)
-              || (request.resource.data.districts is list && request.resource.data.districts.size() <= 64));
+              || (request.resource.data.districts is list && request.resource.data.districts.size() <= 64))
+          && (!('rating' in request.resource.data)
+              || (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5));
     }
 
     function validSpecialDay() {

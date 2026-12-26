@@ -82,12 +82,16 @@ export function cleanDistricts(ids: readonly string[]): string[] {
 
 type TripLike = { status: string; districts?: readonly string[] | undefined };
 
-/** ঘোরা জেলা, আর যেতে-চাই জেলা (যেগুলো এখনো ঘোরা হয়নি) */
-export function districtSets(trips: readonly TripLike[]): { been: Set<string>; wish: Set<string> } {
+/** ঘোরা, পরিকল্পনার ও যেতে-চাই জেলা; একটি জেলা শুধু সবচেয়ে এগোনো ভাগে */
+export function districtSets(trips: readonly TripLike[]): { been: Set<string>; planned: Set<string>; wish: Set<string> } {
   const pick = (status: string) => cleanDistricts(trips.filter((t) => t.status === status).flatMap((t) => t.districts ?? []));
   const been = new Set(pick("been"));
-  return { been, wish: new Set(pick("wish").filter((id) => !been.has(id))) };
+  const planned = new Set(pick("planned").filter((id) => !been.has(id)));
+  return { been, planned, wish: new Set(pick("wish").filter((id) => !been.has(id) && !planned.has(id))) };
 }
+
+/** ট্রিপের কোনো জেলা ওই বিভাগে কিনা */
+export const inDivision = (ids: readonly string[], division: Division): boolean => ids.some((id) => BY_ID.get(id)?.division === division);
 
 export const divisionProgress = (been: ReadonlySet<string>): { name: Division; total: number; done: number }[] =>
   DIVISIONS.map((name) => {

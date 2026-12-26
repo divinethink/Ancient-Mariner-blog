@@ -83,6 +83,7 @@ const fields = {
   diaryFont: z.enum(DIARY_FONTS).optional(),
   diarySize: z.enum(DIARY_SIZES).optional(),
   readingGoal: z.number().int().min(0).max(READING_GOAL_MAX).optional(), // বছরে কয়টি বই পড়ার লক্ষ্য; নেই/০ = লক্ষ্য নেই
+  travelGoal: z.number().int().min(0).max(READING_GOAL_MAX).optional(), // বছরে কয়টি ভ্রমণের লক্ষ্য; নেই/০ = লক্ষ্য নেই
   shelfSections: z.object({ reading: z.boolean(), finished: z.boolean(), wishlist: z.boolean() }).optional(), // পাবলিক তাকের কোন অংশ দেখাবে; নেই = সব
   socialLinks: z.object({ facebook: z.union([z.literal(""), HttpUrl]) }),
   links: z.array(z.object({ label: z.string().trim().min(1).max(60), url: HttpUrl })).max(LINKS_MAX),
@@ -140,6 +141,7 @@ export interface SiteSettingsRepo {
   save(input: SiteSettings): Promise<SiteSettings>;
   /** শুধু পড়ার লক্ষ্য লেখে — অন্য কোনো সেটিং ছোঁয় না */
   setReadingGoal(goal: number): Promise<void>;
+  setTravelGoal(goal: number): Promise<void>;
 }
 
 /** পথ খ (build-সময়ে unauthenticated REST) */

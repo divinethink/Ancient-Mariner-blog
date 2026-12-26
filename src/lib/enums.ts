@@ -51,7 +51,7 @@ export const CHAPTER_VISIBILITY = ["private", "public"] as const;
 export const BOOK_STATUS = ["wishlist", "reading", "finished", "paused"] as const;
 export const BOOK_VISIBILITY = ["private", "public"] as const;
 // দিনলিপি-চ: trips (ঘোরার তালিকা) ও specialDays (বিশেষ দিন) — দুটোই শুধু owner; rules-এ enum-তালিকা বসে
-export const TRIP_STATUS = ["wish", "been"] as const;
+export const TRIP_STATUS = ["wish", "planned", "been"] as const;
 export const SPECIAL_DAY_KIND = ["birthday", "anniversary", "other"] as const;
 // Auto = সিস্টেম অনুযায়ী light/dark (Arch §১১)
 export const THEME = ["auto", "light", "sepia", "warm", "dark", "amoled"] as const;

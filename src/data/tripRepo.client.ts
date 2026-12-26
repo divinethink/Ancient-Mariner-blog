@@ -6,6 +6,7 @@ import {
   TripNoteSchema,
   TripNotFoundError,
   TripPlaceSchema,
+  TripRatingSchema,
   parseTrip,
   type CreateTripInput,
   type TripPatch,
@@ -75,6 +76,7 @@ export function createTripRepoClient(db: Firestore, ownerUid: string): TripRepo 
       ...(patch.note !== undefined ? { note: TripNoteSchema.parse(patch.note) } : {}),
       ...(patch.costTaka === null ? { costTaka: deleteField() } : patch.costTaka !== undefined ? { costTaka: TripCostSchema.parse(patch.costTaka) } : {}),
       ...(d ? { day: d } : {}),
+      ...(patch.rating === null ? { rating: deleteField() } : patch.rating !== undefined ? { rating: TripRatingSchema.parse(patch.rating) } : {}),
       ...(districts ? { districts: districts.length ? districts : deleteField() } : {}),
       updatedAt: serverTimestamp(),
     });

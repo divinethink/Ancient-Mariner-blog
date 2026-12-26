@@ -4,7 +4,7 @@ export const TRIP_NOTE_MAX = 2000;
 export const TRIP_COST_MAX = 100_000_000;
 export const TRIP_LIST_MAX = 300;
 
-export type TripStatusValue = "wish" | "been";
+export type TripStatusValue = "wish" | "planned" | "been";
 
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
 
@@ -26,4 +26,24 @@ export const totalCost = (trips: readonly { status: string; costTaka?: number | 
 /** গিয়েছি: তারিখ নতুন আগে (তারিখহীন শেষে); যেতে-চাই: যেভাবে এসেছে */
 export function sortBeen<T extends { day?: string | undefined }>(trips: readonly T[]): T[] {
   return [...trips].sort((a, b) => (b.day ?? "").localeCompare(a.day ?? ""));
+}
+
+/** পরিকল্পনা: কাছের তারিখ আগে, তারিখহীন শেষে */
+export function sortPlanned<T extends { day?: string | undefined }>(trips: readonly T[]): T[] {
+  return [...trips].sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999"));
+}
+
+/** ওই বছরে তারিখ-সহ "গিয়েছি" ট্রিপ (তারিখহীন গোনা হয় না) */
+export const beenInYear = (trips: readonly { status: string; day?: string | undefined }[], year: number): number =>
+  trips.filter((t) => t.status === "been" && t.day?.startsWith(`${year}-`)).length;
+
+/** "গিয়েছি" করার সময় দিন: পরিকল্পনার তারিখ পেরিয়ে থাকলে সেটাই, নইলে আজ */
+export const visitDay = (t: { status: string; day?: string | undefined }, today: string): string =>
+  t.status === "planned" && t.day && t.day <= today ? t.day : today;
+
+/** স্থান, নোট ও জেলার নামে খোঁজ (NFC; ZWJ/ZWNJ উপেক্ষা) */
+export function matchesTrip(query: string, texts: readonly string[]): boolean {
+  const norm = (x: string) => x.normalize("NFC").replace(/[\u200c\u200d]/g, "").toLowerCase();
+  const q = norm(query).trim();
+  return q === "" || texts.some((x) => norm(x).includes(q));
 }

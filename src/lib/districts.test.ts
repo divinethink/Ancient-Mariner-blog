@@ -12,12 +12,14 @@ describe("জেলা-তালিকা", () => {
     expect(cleanDistricts(["sylhet", "x", "sylhet", "dhaka"])).toEqual(["dhaka", "sylhet"]);
   });
   it("ঘোরা জেলা যেতে-চাইতে গোনা হয় না; বিভাগভিত্তিক হিসাব", () => {
-    const { been, wish } = districtSets([
+    const { been, planned, wish } = districtSets([
       { status: "been", districts: ["sylhet"] },
       { status: "wish", districts: ["sylhet", "bandarban"] },
       { status: "been" },
+      { status: "planned", districts: ["sylhet", "khulna"] },
     ]);
     expect([...been]).toEqual(["sylhet"]);
+    expect([...planned]).toEqual(["khulna"]);
     expect([...wish]).toEqual(["bandarban"]);
     expect(divisionProgress(been).find((d) => d.name === "সিলেট")).toEqual({ name: "সিলেট", total: 4, done: 1 });
   });

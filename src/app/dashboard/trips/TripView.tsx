@@ -12,14 +12,16 @@ import { getTripRepo } from "@/data/tripRepo.wire";
 import { getPostRepo } from "@/data/postRepo.wire";
 import { bn } from "@/i18n/bn";
 import { dayKey } from "@/lib/datetime";
-import { districtName, districtSets } from "@/lib/districts";
+import { DIVISIONS, districtName, districtSets, inDivision, type Division } from "@/lib/districts";
 import { EMPTY_BODY } from "@/lib/editorDoc";
 import type { TripStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
-import { TRIP_NOTE_MAX, TRIP_PLACE_MAX, formatTaka, parseCost, sortBeen, totalCost } from "@/lib/trips";
+import { TRIP_NOTE_MAX, TRIP_PLACE_MAX, beenInYear, formatTaka, matchesTrip, parseCost, sortBeen, sortPlanned, totalCost, visitDay } from "@/lib/trips";
+import { Stars, StarInput } from "../shelf/Stars";
 import { ConfirmButton } from "../ConfirmButton";
 import { useSiteTimezone } from "../SiteSettingsProvider";
 import { DistrictPicker } from "./DistrictPicker";
+import { TripGoal } from "./TripGoal";
 
 // মানচিত্রের ডেটা আলাদা chunk-এ — বাকি পাতা আগে খোলে
 const DistrictMap = dynamic(() => import("./DistrictMap").then((m) => m.DistrictMap), { ssr: false });
@@ -27,7 +29,7 @@ const DistrictMap = dynamic(() => import("./DistrictMap").then((m) => m.District
 const bnNum = (n: number) => n.toLocaleString("bn-BD", { useGrouping: false });
 const field = "w-full rounded-xl border border-line bg-surface p-3 text-base";
 const dayText = (k: string) => `${bnNum(Number(k.slice(8, 10)))} ${bn.diary.months[Number(k.slice(5, 7)) - 1]} ${bnNum(Number(k.slice(0, 4)))}`;
-const LABEL: Record<TripStatus, string> = { wish: bn.trips.wish, been: bn.trips.been };
+const LABEL: Record<TripStatus, string> = { wish: bn.trips.wish, planned: bn.trips.planned, been: bn.trips.been };
 
 /** ঘোরার তালিকা (দিনলিপি-চ): যেতে চাই/গিয়েছি, নোট, খরচ (পূর্ণসংখ্যা টাকা), ভ্রমণ-লেখা শুরু। শুধু owner */
 export function TripView() {
@@ -40,6 +42,8 @@ export function TripView() {
   const [actionErr, setActionErr] = useState(false);
   const [editFor, setEditFor] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [division, setDivision] = useState<Division | null>(null);
   const startingRef = useRef(false);
   const [today] = useState(() => dayKey(Date.now(), tz));
 
@@ -66,9 +70,12 @@ export function TripView() {
   const all = items ?? [];
   const wish = all.filter((t) => t.status === "wish");
   const been = sortBeen(all.filter((t) => t.status === "been"));
-  const list = filter === "wish" ? wish : been;
+  const planned = sortPlanned(all.filter((t) => t.status === "planned"));
+  const inStatus = { wish, planned, been }[filter];
+  const list = inStatus.filter((t) => (division === null || inDivision(t.districts, division)) && matchesTrip(query, [t.place, t.note, ...t.districts.map(districtName)]));
   const options: StatusCardOption<TripStatus>[] = [
     { value: "wish", label: LABEL.wish, count: bnNum(wish.length) },
+    { value: "planned", label: LABEL.planned, count: bnNum(planned.length) },
     { value: "been", label: LABEL.been, count: bnNum(been.length) },
   ];
   const total = totalCost(all);
@@ -112,7 +119,16 @@ export function TripView() {
     <>
       {total > 0 && <p className="mb-4 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted">💰 {bn.trips.total(formatTaka(total))}</p>}
       {items !== undefined && !failed && <DistrictMap trips={all} onMark={(id) => void act(() => addDistricts([id]))} />}
+      {items !== undefined && !failed && <TripGoal year={Number(today.slice(0, 4))} done={beenInYear(all, Number(today.slice(0, 4)))} />}
       <StatusCards label={bn.trips.filterLabel} value={filter} options={options} onChange={setFilter} />
+      <input type="search" aria-label={bn.trips.searchLabel} placeholder={bn.trips.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} className={`${field} mt-3 min-h-11`} />
+      <div role="group" aria-label={bn.trips.divisionLabel} className="mt-3 flex gap-2 overflow-x-auto pb-1">
+        {[null, ...DIVISIONS].map((d) => (
+          <button key={d ?? "all"} type="button" aria-pressed={division === d} onClick={() => setDivision(d)} className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${division === d ? "bg-btn-bg text-btn-tx" : "border border-line"}`}>
+            {d ?? bn.trips.divisionAll}
+          </button>
+        ))}
+      </div>
       <div className="mt-4">
         {adding ? (
           <TripForm status={filter} today={today} onAdded={() => { setAdding(false); reload(); }} onCancel={() => setAdding(false)} />
@@ -123,7 +139,7 @@ export function TripView() {
       {items !== undefined && !failed && <BulkDistricts visited={visited} onAdd={async (ids) => { try { await addDistricts(ids); } finally { reload(); } }} />}
       {failed && <p role="alert" className="mt-4 text-accent-text">{bn.trips.loadFailed}</p>}
       {actionErr && <p role="alert" className="mt-4 text-accent-text">{bn.trips.actionFailed}</p>}
-      {items !== undefined && list.length === 0 && !failed && <EmptyState icon="globe" text={bn.trips.empty} />}
+      {items !== undefined && list.length === 0 && !failed && <EmptyState icon="globe" text={inStatus.length === 0 ? bn.trips.empty : bn.trips.noMatch} />}
       <ul className="mt-4 space-y-4">
         {list.map((t) => (
           <li key={t.id} className="rounded-2xl border border-line border-l-4 border-l-btn-bg bg-surface p-4 shadow-sm">
@@ -133,13 +149,14 @@ export function TripView() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="break-words font-serif text-xl font-bold leading-snug">{t.place}</p>
-                {(t.status === "been" && t.day) || t.costTaka !== undefined ? (
+                {(t.status !== "wish" && t.day) || t.costTaka !== undefined ? (
                   <p className="text-sm text-muted">
-                    {t.status === "been" && t.day && dayText(t.day)}
-                    {t.status === "been" && t.day && t.costTaka !== undefined && " · "}
-                    {t.costTaka !== undefined && formatTaka(t.costTaka)}
+                    {t.status !== "wish" && t.day && dayText(t.day)}
+                    {t.status !== "wish" && t.day && t.costTaka !== undefined && " · "}
+                    {t.costTaka !== undefined && (t.status === "been" ? formatTaka(t.costTaka) : bn.trips.budgetTag(formatTaka(t.costTaka)))}
                   </p>
                 ) : null}
+                {t.status === "been" && t.rating !== undefined && <Stars value={t.rating} />}
               </div>
             </div>
             {t.districts.length > 0 && (
@@ -150,12 +167,29 @@ export function TripView() {
             {t.note && editFor !== t.id && <ClampText text={t.note} more={bn.ideas.more} less={bn.ideas.less} className="mt-3 font-serif text-base" />}
             {editFor === t.id && <TripEditor trip={t} onDone={() => { setEditFor(null); reload(); }} />}
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              {t.status === "wish" ? (
-                <Btn primary label={bn.trips.markBeen} onClick={() => void act(async () => (await getTripRepo()).update(t.id, { status: "been", day: today }))} />
-              ) : (
+              {t.status === "been" ? (
                 <>
                   <Btn primary label={bn.trips.startPost} onClick={() => void startPost(t)} />
                   <Btn label={bn.trips.backToWish} onClick={() => void act(async () => (await getTripRepo()).update(t.id, { status: "wish" }))} />
+                </>
+              ) : (
+                <>
+                  <Btn primary label={bn.trips.markBeen} onClick={() => void act(async () => (await getTripRepo()).update(t.id, { status: "been", day: visitDay(t, today) }))} />
+                  {t.status === "wish" ? (
+                    <Btn
+                      label={bn.trips.markPlanned}
+                      onClick={() =>
+                        void act(async () => {
+                          await (await getTripRepo()).update(t.id, { status: "planned" });
+                          // তারিখ ও বাজেট বসানোর ঘর সঙ্গে সঙ্গে খোলে
+                          setFilter("planned");
+                          setEditFor(t.id);
+                        })
+                      }
+                    />
+                  ) : (
+                    <Btn label={bn.trips.backToWish} onClick={() => void act(async () => (await getTripRepo()).update(t.id, { status: "wish" }))} />
+                  )}
                 </>
               )}
               <Btn label={bn.trips.editBtn} onClick={() => setEditFor(editFor === t.id ? null : t.id)} />
@@ -186,6 +220,7 @@ function TripEditor({ trip, onDone }: { trip: TripWithId; onDone: () => void }) 
   const [cost, setCost] = useState(trip.costTaka === undefined ? "" : String(trip.costTaka));
   const [day, setDay] = useState(trip.day ?? "");
   const [districts, setDistricts] = useState<string[]>(trip.districts);
+  const [rating, setRating] = useState(trip.rating ?? 0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function save() {
@@ -198,7 +233,7 @@ function TripEditor({ trip, onDone }: { trip: TripWithId; onDone: () => void }) 
     setBusy(true);
     setErr(null);
     try {
-      await (await getTripRepo()).update(trip.id, { note, districts, costTaka: c.value ?? null, ...(day ? { day } : {}) });
+      await (await getTripRepo()).update(trip.id, { note, districts, costTaka: c.value ?? null, ...(day && trip.status !== "wish" ? { day } : {}), ...(trip.status === "been" ? { rating: rating || null } : {}) });
       onDone();
     } catch {
       setErr(bn.trips.saveFailed);
@@ -209,12 +244,12 @@ function TripEditor({ trip, onDone }: { trip: TripWithId; onDone: () => void }) 
     <div className="mt-2 space-y-3">
       <DistrictField value={districts} onChange={setDistricts} />
       <label className="block text-sm">
-        {bn.trips.costLabel}
+        {trip.status === "been" ? bn.trips.costLabel : bn.trips.budgetLabel}
         <input inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} className={`${field} mt-1`} />
       </label>
-      {trip.status === "been" && (
+      {trip.status !== "wish" && (
         <label className="block text-sm">
-          {bn.trips.dayLabel}
+          {trip.status === "been" ? bn.trips.dayLabel : bn.trips.planDayLabel}
           <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${field} mt-1`} />
         </label>
       )}
@@ -222,6 +257,7 @@ function TripEditor({ trip, onDone }: { trip: TripWithId; onDone: () => void }) 
         {bn.trips.noteLabel}
         <textarea value={note} maxLength={TRIP_NOTE_MAX} rows={4} onChange={(e) => setNote(e.target.value)} className={`${field} mt-1 font-serif`} />
       </label>
+      {trip.status === "been" && <StarInput value={rating} onChange={setRating} />}
       {err && <p role="alert" className="text-accent-text">{err}</p>}
       <button type="button" onClick={() => void save()} aria-disabled={busy} className="min-h-11 rounded-full bg-btn-bg px-4 text-sm text-btn-tx aria-disabled:opacity-60">
         {bn.trips.save}

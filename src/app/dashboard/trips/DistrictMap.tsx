@@ -9,14 +9,17 @@ import { DISTRICT_PATHS, MAP_VIEWBOX } from "./districtPaths";
 const bnNum = (n: number) => n.toLocaleString("bn-BD", { useGrouping: false });
 const FILL = {
   been: "var(--btn-bg)",
-  wish: "color-mix(in srgb, var(--btn-bg) 35%, var(--surface))",
+  planned: "color-mix(in srgb, var(--btn-bg) 60%, var(--surface))",
+  wish: "color-mix(in srgb, var(--btn-bg) 28%, var(--surface))",
   none: "color-mix(in srgb, var(--text) 10%, var(--surface))",
 };
 
 /** ঘোরা জেলার মানচিত্র ও অগ্রগতি। শুধু owner-এর dashboard-এ */
 export function DistrictMap({ trips, onMark }: { trips: readonly TripWithId[]; onMark: (id: string) => void }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const { been, wish } = districtSets(trips);
+  const { been, planned, wish } = districtSets(trips);
+  const kind = (id: string) => (been.has(id) ? "been" : planned.has(id) ? "planned" : wish.has(id) ? "wish" : "none");
+  const LABEL = { been: bn.trips.been, planned: bn.trips.planned, wish: bn.trips.wish, none: bn.trips.notVisited };
   const percent = Math.round((been.size / DISTRICT_COUNT) * 100);
   const here = picked ? trips.filter((t) => t.districts.includes(picked)) : [];
 
@@ -35,7 +38,7 @@ export function DistrictMap({ trips, onMark }: { trips: readonly TripWithId[]; o
           <path
             key={d.id}
             d={DISTRICT_PATHS[d.id]}
-            fill={FILL[been.has(d.id) ? "been" : wish.has(d.id) ? "wish" : "none"]}
+            fill={FILL[kind(d.id)]}
             stroke={picked === d.id ? "var(--text)" : "var(--surface)"}
             strokeWidth={picked === d.id ? 4 : 1.5}
             strokeLinejoin="round"
@@ -48,10 +51,10 @@ export function DistrictMap({ trips, onMark }: { trips: readonly TripWithId[]; o
       </svg>
 
       <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-5 py-2 text-xs text-muted">
-        {([["been", bn.trips.been], ["wish", bn.trips.wish], ["none", bn.trips.notVisited]] as const).map(([k, label]) => (
+        {(["been", "planned", "wish", "none"] as const).map((k) => (
           <span key={k} className="flex items-center gap-1.5">
             <span aria-hidden className="size-3 rounded-sm" style={{ background: FILL[k] }} />
-            {label}
+            {LABEL[k]}
           </span>
         ))}
       </p>
@@ -60,7 +63,7 @@ export function DistrictMap({ trips, onMark }: { trips: readonly TripWithId[]; o
         {picked ? (
           <>
             <p className="font-semibold">
-              {districtName(picked)} · {been.has(picked) ? bn.trips.been : wish.has(picked) ? bn.trips.wish : bn.trips.notVisited}
+              {districtName(picked)} · {LABEL[kind(picked)]}
             </p>
             {here.length > 0 && <p className="break-words text-muted">{here.map((t) => t.place).join(", ")}</p>}
             {!been.has(picked) && (
