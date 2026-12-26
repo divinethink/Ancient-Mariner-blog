@@ -15,6 +15,19 @@ function CategoryLabel({ l }: { l: CardLink }) {
   );
 }
 
+/** কবিতার চরণ — প্রতিটি আলাদা লাইনে */
+export function PoemLines({ lines, className = "" }: { lines: readonly string[]; className?: string }) {
+  return (
+    <p className={`font-serif leading-loose ${className}`}>
+      {lines.map((l, i) => (
+        <span key={i} className="line-clamp-1 block">
+          {l}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /** পাবলিক post-card (server ও client দুই জায়গায় — hook নেই); `body` কখনো না (CardView-তে নেই) */
 export function PostCard({ c, compact = false }: { c: CardView; compact?: boolean }) {
   // compact (সম্পর্কিত লেখা): লম্বালম্বি, শুধু শিরোনাম · তারিখ · সারাংশ — cover/দিন-বক্স/chip ছাড়া
@@ -34,8 +47,10 @@ export function PostCard({ c, compact = false }: { c: CardView; compact?: boolea
         {c.excerpt && <p className="mt-2 line-clamp-3 text-muted">{c.excerpt}</p>}
       </article>
     );
+  const poem = c.lines;
+  const centered = poem && !c.cover;
   return (
-    <article className="flex gap-3 rounded-2xl border border-line bg-surface p-4">
+    <article className={`flex gap-3 rounded-2xl border border-line bg-surface ${centered ? "px-4 py-6 text-center" : "p-4"}`}>
       {c.cover && (
         <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-line sm:h-36 sm:w-52">
           <Cover cover={c.cover} sizes="(min-width: 640px) 208px, 112px" />
@@ -54,11 +69,12 @@ export function PostCard({ c, compact = false }: { c: CardView; compact?: boolea
             {c.title || bn.library.untitled}
           </Link>
         </h3>
+        {poem && <PoemLines lines={poem} className="mt-2" />}
         <p className="mt-1 text-sm text-muted">
           {c.dateISO && <time dateTime={c.dateISO}>{c.dateLabel}</time>}
-          {c.minutes > 0 && ` · ${bn.public.readMinutes(c.minutes)}`}
+          {!poem && c.minutes > 0 && ` · ${bn.public.readMinutes(c.minutes)}`}
         </p>
-        {c.excerpt && <p className="mt-2 line-clamp-2 text-muted">{c.excerpt}</p>}
+        {!poem && c.excerpt && <p className="mt-2 line-clamp-2 text-muted">{c.excerpt}</p>}
       </div>
     </article>
   );

@@ -1,5 +1,6 @@
 // নতুন-প্রকাশ তাৎক্ষণিক (A-lite): Worker runtime-এ শুধু ওই একটা published+public লেখা পড়া — unauthenticated Firestore REST + server-key।
 // rules প্রযোজ্য (explicit status/visibility filter); কোনো privileged access নেই, কোনো লেখা নেই। অনুপস্থিত/অনুপযুক্ত = null।
+import { isPoem } from "@/lib/publicSite";
 import { decodeDocument, type RestDocument } from "@/data/firestoreRest";
 import { createPublicMediaSource } from "@/data/mediaRepo.server";
 import { parsePost } from "@/data/postRepo";
@@ -84,7 +85,7 @@ export async function fetchLivePost(opts: { projectId: string; apiKey: string; s
     publishedAt: post.publishedAt ? post.publishedAt.toISOString() : null,
     wordCount: post.wordCount,
     ...(post.location ? { location: post.location } : {}),
-    poem: post.contentType === "poetry",
+    poem: isPoem(post),
     ...(post.categoryName ? { categoryName: post.categoryName } : {}),
     ...(cover ? { cover } : {}),
     gallery: resolveGallery(post.gallery, map),

@@ -3,7 +3,7 @@
 import { cloudFromUrl } from "./cloudinary";
 import type { CoverCrop } from "./coverCrop";
 import { formatDate, formatDayMonth } from "./datetime";
-import { categoryPath, postExcerpt, blogPath, tagPath } from "./publicSite";
+import { categoryPath, isPoem, poemLines, postExcerpt, blogPath, tagPath } from "./publicSite";
 import { readingMinutes } from "./readingTime";
 
 export type CardLink = { name: string; href?: string };
@@ -17,6 +17,8 @@ export type CardView = {
   title: string;
   href: string;
   excerpt: string;
+  /** কবিতা হলে প্রথম ৩টি চরণ (সারাংশের বদলে) */
+  lines?: string[];
   dateISO?: string;
   dateLabel?: string;
   day?: string;
@@ -43,6 +45,7 @@ export type CardPost = {
   tagNames: readonly string[];
   coverMediaId?: string;
   coverCrop?: CoverCrop;
+  contentType?: string;
 };
 export type CardTerm = { id: string; slug: string };
 export type CardCtx = {
@@ -73,11 +76,13 @@ export function toCardView(p: CardPost, ctx: CardCtx): CardView {
   });
   const d = p.publishedAt;
   const cover = resolveCover(p.coverMediaId, ctx.media, p.coverCrop);
+  const lines = isPoem(p) ? poemLines(p.body) : [];
   return {
     id: p.id,
     title: p.title,
     href: blogPath(p.slug),
     excerpt: postExcerpt(p),
+    ...(lines.length > 0 && { lines }),
     ...(d && { dateISO: d.toISOString(), dateLabel: formatDate(d, ctx.timeZone), ...formatDayMonth(d, ctx.timeZone) }),
     ...(category && { category }),
     minutes: readingMinutes(p.wordCount),

@@ -105,10 +105,10 @@ export function CopyLink({ url }: { url: string }) {
   };
   return (
     <>
-      <button type="button" onClick={copy} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+      <button type="button" onClick={copy} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-surface px-4 text-sm text-accent-text">
         {t.copyLink}
       </button>
-      <span role="status" aria-live="polite" className="text-sm text-muted">
+      <span role="status" aria-live="polite" className="col-span-2 text-center text-sm text-muted empty:-mt-2">
         {state === "ok" ? t.copied : state === "fail" ? t.copyFailed : ""}
       </span>
     </>

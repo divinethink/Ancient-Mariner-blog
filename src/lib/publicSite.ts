@@ -19,7 +19,21 @@ export const seriesPath = (slug: string): string => `/series/${encodeURIComponen
 /** নিজের সারাংশ খালি হলে লেখা থেকে স্বয়ংক্রিয় (Publish panel-এর hint-এর সাথে সঙ্গতি) */
 export function postExcerpt(p: { excerpt: string; body: string }): string {
   const own = p.excerpt.trim();
-  return own !== "" ? own : makeExcerpt(docToText(parseBody(p.body)));
+  if (own === "") return makeExcerpt(docToText(parseBody(p.body)));
+  if (!own.endsWith("…")) return own;
+  // আগের সেভ-করা স্বয়ংক্রিয় সারাংশ শব্দের মাঝখানে কাটা থাকতে পারে — লেখার শুরুর সাথে মিললে নতুন করে বানানো
+  const flat = docToText(parseBody(p.body)).replace(/\s+/gu, " ").trim();
+  return flat.startsWith(own.slice(0, -1).trimEnd()) ? makeExcerpt(flat) : own;
+}
+
+/** কবিতার সাজ: ধরন `poetry`, অথবা বিভাগের নাম "কবিতা" (ধরন বাছার UI নেই) */
+export function isPoem(p: { contentType?: string; categoryName?: string }): boolean {
+  return p.contentType === "poetry" || p.categoryName?.normalize("NFC").trim() === "কবিতা";
+}
+
+/** কার্ডে দেখানোর প্রথম কয়েকটি চরণ */
+export function poemLines(body: string, max = 3): string[] {
+  return docToText(parseBody(body)).split("\n").map((l) => l.trim()).filter(Boolean).slice(0, max);
 }
 
 // `_redirects`-এ শুধু নিরাপদ ASCII slug (slugify lowercase করে); বাকি সব stub পেজে

@@ -27,7 +27,7 @@ import { resolveGallery, resolveMediaMap } from "@/lib/gallery";
 import { cldOgUrl } from "@/lib/cloudinary";
 import { formatBnNumber, formatDate } from "@/lib/datetime";
 import { pagePath } from "@/lib/pages";
-import { blogPath, planSlugMoves, postExcerpt } from "@/lib/publicSite";
+import { blogPath, isPoem, planSlugMoves, postExcerpt } from "@/lib/publicSite";
 import { absoluteUrl } from "@/lib/reader";
 import { readingMinutes } from "@/lib/readingTime";
 import { adjacentIds, relatedIds, seriesPosition } from "@/lib/related";
@@ -163,12 +163,17 @@ export default async function BlogPost({ params }: Props) {
     byOwner: c.byOwner,
   });
   const thread = showComments ? buildThread(await getPostComments(post.id)).map((n) => ({ comment: toView(n.comment), replies: n.replies.map(toView) })) : [];
+  const poem = isPoem(post);
   const meta = (
     <>
       {post.publishedAt && <time dateTime={post.publishedAt.toISOString()}>{formatDate(post.publishedAt, tz)}</time>}
-      {" · "}
-      {formatBnNumber(post.wordCount)} {bn.library.words}
-      {minutes > 0 && ` · ${bn.public.readMinutes(minutes)}`}
+      {!poem && (
+        <>
+          {" · "}
+          {formatBnNumber(post.wordCount)} {bn.library.words}
+          {minutes > 0 && ` · ${bn.public.readMinutes(minutes)}`}
+        </>
+      )}
       {post.location && ` · 📍 ${post.location}`}
     </>
   );
@@ -188,7 +193,7 @@ export default async function BlogPost({ params }: Props) {
           <SeriesBanner name={seriesScope.term!.name} path={seriesScope.path} index={sp.index} total={sp.total} prev={sp.prev} next={sp.next} />
         </div>
       )}
-      <PostArticle toc={toc} anchors poem={post.contentType === "poetry"} title={post.title} meta={meta} links={card?.category ? [card.category] : []} body={post.body} cover={card?.cover} gallery={resolveGallery(post.gallery, media)} media={resolveMediaMap(collectMediaIds(parseBody(post.body)), media)} after={<OwnerEditButton postId={post.id} backPath={blogPath(post.slug)} />} />
+      <PostArticle toc={toc} anchors poem={poem} title={post.title} meta={meta} links={card?.category ? [card.category] : []} body={post.body} cover={card?.cover} gallery={resolveGallery(post.gallery, media)} media={resolveMediaMap(collectMediaIds(parseBody(post.body)), media)} after={<OwnerEditButton postId={post.id} backPath={blogPath(post.slug)} />} />
       <div className="zen-hide">
         <ShareBar url={absoluteUrl(safeSiteUrl(), blogPath(post.slug))} />
         <AuthorBox name={siteTitle} bio={authorBio} aboutHref={pages.some((p) => p.slug === "about") ? pagePath("about") : undefined} />

@@ -318,7 +318,23 @@ main:has(.dash-shell) {
   max-width: 30rem;
   margin-inline: auto;
   text-align: center;
-  line-height: 1.75;
+  line-height: 1.9;
+}
+/* কবিতার শুরু ও শেষের অলংকরণ */
+.poem-orn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--color-accent);
+}
+.poem-orn::before,
+.poem-orn::after {
+  content: "";
+  width: 38px;
+  height: 1px;
+  background: var(--color-line);
 }
 /* পঙ্‌ক্তি = ঘন; ফাঁকা অনুচ্ছেদ = এক লাইনের স্তবক-ফাঁক; <br>-যুক্ত অনুচ্ছেদ (স্তবক) শেষে এক লাইন ফাঁক */
 .reading-poem p {

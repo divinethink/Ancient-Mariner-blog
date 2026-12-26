@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Cover } from "@/components/public/Cover";
+import { PoemLines } from "@/components/public/PostCard";
 import { bn } from "@/i18n/bn";
 import type { CardView } from "@/lib/cards";
 import { cropStyle } from "@/lib/coverCrop";
@@ -14,7 +15,7 @@ export function FeaturedCard({ c }: { c: CardView }) {
           <Cover cover={c.cover} sizes="(min-width: 1120px) 800px, 100vw" priority />
         </div>
       )}
-      <div className="p-6">
+      <div className={`p-6 ${c.lines ? "text-center" : ""}`}>
       <p className="text-sm font-semibold text-accent-text">{bn.public.featuredLabel}</p>
       <h2 className="mt-1 font-serif text-2xl font-bold leading-snug">
         <Link href={c.href} prefetch={false} className="inline-flex min-h-11 items-center">
@@ -26,7 +27,7 @@ export function FeaturedCard({ c }: { c: CardView }) {
         {c.category && ` · ${c.category.name}`}
         {c.minutes > 0 && ` · ${bn.public.readMinutes(c.minutes)}`}
       </p>
-      {c.excerpt && <p className="mt-3 text-muted">{c.excerpt}</p>}
+      {c.lines ? <PoemLines lines={c.lines} className="mt-3" /> : c.excerpt && <p className="mt-3 text-muted">{c.excerpt}</p>}
       <Link href={c.href} prefetch={false} className="mt-3 inline-flex min-h-11 items-center text-accent-text underline">
         {bn.public.readMore} →
       </Link>

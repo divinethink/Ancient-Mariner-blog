@@ -42,6 +42,17 @@ export function PostArticle({
 }) {
   return (
     <article id="post-article" className={poem ? "text-center" : undefined}>
+      {poem && links[0] && (
+        <p className="text-sm text-accent-text">
+          {links[0].href ? (
+            <Link href={links[0].href} prefetch={false} className="inline-flex min-h-11 items-center">
+              {links[0].name}
+            </Link>
+          ) : (
+            links[0].name
+          )}
+        </p>
+      )}
       <h1 className="font-serif text-3xl font-bold leading-snug">{title || bn.library.untitled}</h1>
       <p className="mt-2 text-sm text-muted">{meta}</p>
       {cover && (
@@ -50,15 +61,18 @@ export function PostArticle({
         </figure>
       )}
       <Toc items={toc} />
+      {poem && <div aria-hidden="true" className="poem-orn mt-5">◆</div>}
       <div className={`reading mt-6${poem ? " reading-poem" : ""}`}>
         <PostBody body={body} anchors={anchors} media={media} />
       </div>
+      {poem && <div aria-hidden="true" className="poem-orn mt-6">◆</div>}
       {gallery.length > 0 && <Gallery items={gallery} />}
-      {(links[0] || after) && (
+      {((!poem && links[0]) || after) && (
         <div className={`mt-3 items-center gap-3 text-start ${poem ? "grid grid-cols-[1fr_auto_1fr]" : "flex justify-between"}`}>
           {poem && <span aria-hidden="true" />}
           <span>
-            {links[0] &&
+            {!poem &&
+              links[0] &&
               (links[0].href ? (
                 <Link href={links[0].href} prefetch={false} className="inline-flex min-h-8 items-center rounded-full border border-line bg-surface px-3 text-sm text-accent-text">
                   {links[0].name}
