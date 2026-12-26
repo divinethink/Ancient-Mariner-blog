@@ -152,6 +152,7 @@ function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], po
         <Box title={ti(bn.public.travelTitle)}>
           {travel.sections.been && (
             <>
+              <p className="text-center text-sm text-muted">{bn.public.travelSoFar}</p>
               <p className="text-center font-serif">
                 <span className="text-4xl font-bold text-accent-text">{travel.been.length.toLocaleString("bn-BD")}</span>
                 <span className="text-lg text-muted">/{DISTRICT_COUNT.toLocaleString("bn-BD")}</span>
