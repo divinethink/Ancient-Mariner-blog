@@ -13,6 +13,7 @@ import {
   type TripWithId,
 } from "@/data/tripRepo";
 import { isDayKey } from "@/lib/books";
+import { cleanDistricts } from "@/lib/districts";
 import { TripStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
 import { TRIP_LIST_MAX } from "@/lib/trips";
@@ -49,11 +50,13 @@ export function createTripRepoClient(db: Firestore, ownerUid: string): TripRepo 
     const existing = await get(id);
     if (existing) return existing;
     const d = day(input.day);
+    const districts = cleanDistricts(input.districts ?? []);
     await setDoc(ref(id), {
       place: TripPlaceSchema.parse(input.place),
       status: TripStatus.parse(input.status),
       note: input.note === undefined ? "" : TripNoteSchema.parse(input.note),
       ...(d ? { day: d } : {}),
+      ...(districts.length ? { districts } : {}),
       ownerUid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -65,12 +68,14 @@ export function createTripRepoClient(db: Firestore, ownerUid: string): TripRepo 
   async function update(id: string, patch: TripPatch): Promise<TripWithId> {
     await must(id);
     const d = day(patch.day);
+    const districts = patch.districts && cleanDistricts(patch.districts);
     await updateDoc(ref(id), {
       ...(patch.place !== undefined ? { place: TripPlaceSchema.parse(patch.place) } : {}),
       ...(patch.status !== undefined ? { status: TripStatus.parse(patch.status) } : {}),
       ...(patch.note !== undefined ? { note: TripNoteSchema.parse(patch.note) } : {}),
       ...(patch.costTaka === null ? { costTaka: deleteField() } : patch.costTaka !== undefined ? { costTaka: TripCostSchema.parse(patch.costTaka) } : {}),
       ...(d ? { day: d } : {}),
+      ...(districts ? { districts: districts.length ? districts : deleteField() } : {}),
       updatedAt: serverTimestamp(),
     });
     return must(id);

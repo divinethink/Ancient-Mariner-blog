@@ -608,6 +608,9 @@ describe("trips (দিনলিপি-চ)", () => {
     await assertFails(setDoc(doc(other(), "trips", "t4"), trip()));
     await assertFails(getDoc(doc(other(), "trips", "t1")));
     await assertFails(getDoc(doc(anon(), "trips", "t1")));
+    await assertSucceeds(updateDoc(doc(owner(), "trips", "t1"), { districts: ["coxs-bazar"] }));
+    await assertFails(updateDoc(doc(owner(), "trips", "t1"), { districts: "coxs-bazar" }));
+    await assertFails(updateDoc(doc(owner(), "trips", "t1"), { districts: Array.from({ length: 65 }, (_, i) => String(i)) }));
   });
 });
 

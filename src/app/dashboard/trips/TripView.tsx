@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AddToggle } from "@/components/ui/AddToggle";
@@ -11,12 +12,17 @@ import { getTripRepo } from "@/data/tripRepo.wire";
 import { getPostRepo } from "@/data/postRepo.wire";
 import { bn } from "@/i18n/bn";
 import { dayKey } from "@/lib/datetime";
+import { districtName, districtSets } from "@/lib/districts";
 import { EMPTY_BODY } from "@/lib/editorDoc";
 import type { TripStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
 import { TRIP_NOTE_MAX, TRIP_PLACE_MAX, formatTaka, parseCost, sortBeen, totalCost } from "@/lib/trips";
 import { ConfirmButton } from "../ConfirmButton";
 import { useSiteTimezone } from "../SiteSettingsProvider";
+import { DistrictPicker } from "./DistrictPicker";
+
+// মানচিত্রের ডেটা আলাদা chunk-এ — বাকি পাতা আগে খোলে
+const DistrictMap = dynamic(() => import("./DistrictMap").then((m) => m.DistrictMap), { ssr: false });
 
 const bnNum = (n: number) => n.toLocaleString("bn-BD", { useGrouping: false });
 const field = "w-full rounded-xl border border-line bg-surface p-3 text-base";
@@ -66,6 +72,17 @@ export function TripView() {
     { value: "been", label: LABEL.been, count: bnNum(been.length) },
   ];
   const total = totalCost(all);
+  const visited = districtSets(all).been;
+
+  /** প্রতিটি জেলা এক-একটি "গিয়েছি" ট্রিপ; স্থির id ⇒ double-tap/retry-তে duplicate নয়। তারিখ অজানা বলে বসে না */
+  async function addDistricts(ids: readonly string[]) {
+    const repo = await getTripRepo();
+    for (const id of ids) {
+      const t = await repo.create({ id: `district-${id}`, place: districtName(id), status: "been", districts: [id] });
+      // আগে থেকে থাকা (যেমন "যেতে চাই"-এ ফেরানো) ডক: মুছে না লিখে শুধু অবস্থা ও জেলা মিলিয়ে দেওয়া
+      if (t.status !== "been" || !t.districts.includes(id)) await repo.update(t.id, { status: "been", districts: [...t.districts, id] });
+    }
+  }
 
   async function act(fn: () => Promise<unknown>) {
     setActionErr(false);
@@ -94,6 +111,7 @@ export function TripView() {
   return (
     <>
       {total > 0 && <p className="mb-4 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-muted">💰 {bn.trips.total(formatTaka(total))}</p>}
+      {items !== undefined && !failed && <DistrictMap trips={all} onMark={(id) => void act(() => addDistricts([id]))} />}
       <StatusCards label={bn.trips.filterLabel} value={filter} options={options} onChange={setFilter} />
       <div className="mt-4">
         {adding ? (
@@ -102,6 +120,7 @@ export function TripView() {
           <AddToggle label={bn.trips.addTitle} onClick={() => setAdding(true)} />
         )}
       </div>
+      {items !== undefined && !failed && <BulkDistricts visited={visited} onAdd={async (ids) => { try { await addDistricts(ids); } finally { reload(); } }} />}
       {failed && <p role="alert" className="mt-4 text-accent-text">{bn.trips.loadFailed}</p>}
       {actionErr && <p role="alert" className="mt-4 text-accent-text">{bn.trips.actionFailed}</p>}
       {items !== undefined && list.length === 0 && !failed && <EmptyState icon="globe" text={bn.trips.empty} />}
@@ -123,6 +142,11 @@ export function TripView() {
                 ) : null}
               </div>
             </div>
+            {t.districts.length > 0 && (
+              <p className="mt-2 text-sm text-muted">
+                🗺️ {t.districts.map(districtName).join(", ")}
+              </p>
+            )}
             {t.note && editFor !== t.id && <ClampText text={t.note} more={bn.ideas.more} less={bn.ideas.less} className="mt-3 font-serif text-base" />}
             {editFor === t.id && <TripEditor trip={t} onDone={() => { setEditFor(null); reload(); }} />}
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
@@ -161,6 +185,7 @@ function TripEditor({ trip, onDone }: { trip: TripWithId; onDone: () => void }) 
   const [note, setNote] = useState(trip.note);
   const [cost, setCost] = useState(trip.costTaka === undefined ? "" : String(trip.costTaka));
   const [day, setDay] = useState(trip.day ?? "");
+  const [districts, setDistricts] = useState<string[]>(trip.districts);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function save() {
@@ -173,7 +198,7 @@ function TripEditor({ trip, onDone }: { trip: TripWithId; onDone: () => void }) 
     setBusy(true);
     setErr(null);
     try {
-      await (await getTripRepo()).update(trip.id, { note, costTaka: c.value ?? null, ...(day ? { day } : {}) });
+      await (await getTripRepo()).update(trip.id, { note, districts, costTaka: c.value ?? null, ...(day ? { day } : {}) });
       onDone();
     } catch {
       setErr(bn.trips.saveFailed);
@@ -182,6 +207,7 @@ function TripEditor({ trip, onDone }: { trip: TripWithId; onDone: () => void }) 
   }
   return (
     <div className="mt-2 space-y-3">
+      <DistrictField value={districts} onChange={setDistricts} />
       <label className="block text-sm">
         {bn.trips.costLabel}
         <input inputMode="numeric" value={cost} onChange={(e) => setCost(e.target.value)} className={`${field} mt-1`} />
@@ -207,6 +233,7 @@ function TripEditor({ trip, onDone }: { trip: TripWithId; onDone: () => void }) 
 function TripForm({ status, today, onAdded, onCancel }: { status: TripStatus; today: string; onAdded: () => void; onCancel: () => void }) {
   const [place, setPlace] = useState("");
   const [detail, setDetail] = useState("");
+  const [districts, setDistricts] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const idRef = useRef<string>("");
@@ -221,10 +248,11 @@ function TripForm({ status, today, onAdded, onCancel }: { status: TripStatus; to
     setBusy(true);
     setErr(null);
     try {
-      await (await getTripRepo()).create({ id: idRef.current, place, note: detail, status, ...(status === "been" ? { day: today } : {}) });
+      await (await getTripRepo()).create({ id: idRef.current, place, note: detail, status, districts, ...(status === "been" ? { day: today } : {}) });
       idRef.current = "";
       setPlace("");
       setDetail("");
+      setDistricts([]);
       onAdded();
     } catch {
       setErr(bn.trips.saveFailed);
@@ -244,6 +272,9 @@ function TripForm({ status, today, onAdded, onCancel }: { status: TripStatus; to
         {bn.trips.detailLabel}
         <textarea value={detail} maxLength={TRIP_NOTE_MAX} rows={3} onChange={(e) => setDetail(e.target.value)} className={`${field} mt-1 font-serif`} />
       </label>
+      <div className="mb-3">
+        <DistrictField value={districts} onChange={setDistricts} />
+      </div>
       <p className="mb-3 text-sm text-muted">{bn.trips.addsTo(LABEL[status])}</p>
       {err && <p role="alert" className="mb-3 text-accent-text">{err}</p>}
       <div className="flex gap-2">
@@ -251,6 +282,57 @@ function TripForm({ status, today, onAdded, onCancel }: { status: TripStatus; to
           {busy ? bn.trips.adding : bn.trips.add}
         </button>
         <button type="button" onClick={onCancel} className="min-h-11 rounded-full border border-line px-5">
+          {bn.ideas.cancel}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function DistrictField({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+  return (
+    <details className="text-sm">
+      <summary className="flex min-h-11 cursor-pointer items-center">{bn.trips.districtsPick(bnNum(value.length))}</summary>
+      <DistrictPicker value={value} onChange={onChange} />
+    </details>
+  );
+}
+
+function BulkDistricts({ visited, onAdd }: { visited: ReadonlySet<string>; onAdd: (ids: string[]) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [ids, setIds] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function save() {
+    if (busy || ids.length === 0) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onAdd(ids);
+      setIds([]);
+      setOpen(false);
+    } catch {
+      setFailed(true); // বাছাই থাকে; আবার চাপলে বাকিগুলো যোগ হয়
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mt-3 min-h-11 rounded-full border border-line px-4 text-sm">
+        🗺️ {bn.trips.bulkBtn}
+      </button>
+    );
+  return (
+    <section aria-label={bn.trips.bulkBtn} className="mt-3 space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-sm">
+      <p className="text-sm text-muted">{bn.trips.bulkHint}</p>
+      <DistrictPicker value={ids} onChange={setIds} locked={visited} />
+      {failed && <p role="alert" className="text-accent-text">{bn.trips.saveFailed}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void save()} aria-disabled={busy || ids.length === 0} className="min-h-11 rounded-full bg-btn-bg px-4 text-sm text-btn-tx aria-disabled:opacity-60">
+          {busy ? bn.trips.adding : bn.trips.bulkAdd(bnNum(ids.length))}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-full border border-line px-4 text-sm">
           {bn.ideas.cancel}
         </button>
       </div>

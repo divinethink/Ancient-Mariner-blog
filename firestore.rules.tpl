@@ -63,7 +63,9 @@ service cloud.firestore {
           && request.resource.data.ownerUid == '__OWNER_UID__'
           && request.resource.data.status in __TRIP_STATUS__
           && (!('costTaka' in request.resource.data)
-              || (request.resource.data.costTaka is int && request.resource.data.costTaka >= 0));
+              || (request.resource.data.costTaka is int && request.resource.data.costTaka >= 0))
+          && (!('districts' in request.resource.data)
+              || (request.resource.data.districts is list && request.resource.data.districts.size() <= 64));
     }
 
     function validSpecialDay() {

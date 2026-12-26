@@ -1,0 +1,96 @@
+"use client";
+
+import { useState } from "react";
+import type { TripWithId } from "@/data/tripRepo";
+import { bn } from "@/i18n/bn";
+import { DISTRICTS, DISTRICT_COUNT, districtName, districtSets, divisionProgress } from "@/lib/districts";
+import { DISTRICT_PATHS, MAP_VIEWBOX } from "./districtPaths";
+
+const bnNum = (n: number) => n.toLocaleString("bn-BD", { useGrouping: false });
+const FILL = {
+  been: "var(--btn-bg)",
+  wish: "color-mix(in srgb, var(--btn-bg) 35%, var(--surface))",
+  none: "color-mix(in srgb, var(--text) 10%, var(--surface))",
+};
+
+/** ঘোরা জেলার মানচিত্র ও অগ্রগতি। শুধু owner-এর dashboard-এ */
+export function DistrictMap({ trips, onMark }: { trips: readonly TripWithId[]; onMark: (id: string) => void }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const { been, wish } = districtSets(trips);
+  const percent = Math.round((been.size / DISTRICT_COUNT) * 100);
+  const here = picked ? trips.filter((t) => t.districts.includes(picked)) : [];
+
+  return (
+    <section aria-label={bn.trips.mapLabel} className="mb-4 overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+      <div className="flex items-end justify-between gap-3 p-5 pb-2">
+        <p className="min-w-0 text-sm">
+          <span className="block font-serif text-xl font-bold">{bn.trips.mapTitle}</span>
+          <span className="text-muted">{bn.trips.mapCount(bnNum(been.size), bnNum(DISTRICT_COUNT))}</span>
+        </p>
+        <p className="font-serif text-5xl font-bold leading-none text-accent-text">{bnNum(percent)}<span className="text-2xl">%</span></p>
+      </div>
+
+      <svg viewBox={MAP_VIEWBOX} role="group" aria-label={bn.trips.mapLabel} className="mx-auto block w-full max-w-md px-3">
+        {DISTRICTS.map((d) => (
+          <path
+            key={d.id}
+            d={DISTRICT_PATHS[d.id]}
+            fill={FILL[been.has(d.id) ? "been" : wish.has(d.id) ? "wish" : "none"]}
+            stroke={picked === d.id ? "var(--text)" : "var(--surface)"}
+            strokeWidth={picked === d.id ? 4 : 1.5}
+            strokeLinejoin="round"
+            onClick={() => setPicked(d.id)}
+            className="cursor-pointer"
+          >
+            <title>{d.name}</title>
+          </path>
+        ))}
+      </svg>
+
+      <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-5 py-2 text-xs text-muted">
+        {([["been", bn.trips.been], ["wish", bn.trips.wish], ["none", bn.trips.notVisited]] as const).map(([k, label]) => (
+          <span key={k} className="flex items-center gap-1.5">
+            <span aria-hidden className="size-3 rounded-sm" style={{ background: FILL[k] }} />
+            {label}
+          </span>
+        ))}
+      </p>
+
+      <div aria-live="polite" className="border-t border-line px-5 py-3 text-sm">
+        {picked ? (
+          <>
+            <p className="font-semibold">
+              {districtName(picked)} · {been.has(picked) ? bn.trips.been : wish.has(picked) ? bn.trips.wish : bn.trips.notVisited}
+            </p>
+            {here.length > 0 && <p className="break-words text-muted">{here.map((t) => t.place).join(", ")}</p>}
+            {!been.has(picked) && (
+              <button type="button" onClick={() => onMark(picked)} className="mt-2 min-h-11 rounded-full border border-line px-4">
+                {bn.trips.markDistrict}
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="text-muted">{bn.trips.mapHint}</p>
+        )}
+      </div>
+
+      <details className="border-t border-line">
+        <summary className="flex min-h-12 cursor-pointer items-center px-5 text-sm font-semibold">{bn.trips.divisionProgress}</summary>
+        <ul className="space-y-2 px-5 pb-4 text-sm">
+          {divisionProgress(been).map((d) => (
+            <li key={d.name}>
+              <span className="mb-1 flex justify-between">
+                <span>{d.name}</span>
+                <span className="text-muted">{bnNum(d.done)}/{bnNum(d.total)}</span>
+              </span>
+              <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-line">
+                <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${(d.done / d.total) * 100}%` }} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <p className="border-t border-line px-5 py-2 text-xs text-muted">{bn.trips.mapCredit}</p>
+    </section>
+  );
+}

@@ -4,6 +4,7 @@ import { normalizeRaw } from "@/data/postRepo";
 import { TripStatus } from "@/lib/enums";
 import { TRIP_COST_MAX, TRIP_NOTE_MAX, TRIP_PLACE_MAX } from "@/lib/trips";
 import { isDayKey } from "@/lib/books";
+import { DISTRICT_COUNT } from "@/lib/districts";
 
 export const TRIP_SCHEMA_VERSION = 1;
 
@@ -20,6 +21,8 @@ export const TripSchema = z.object({
   costTaka: TripCostSchema.optional().catch(undefined),
   /** কবে গিয়েছি (দিন-key) */
   day: DaySchema.optional().catch(undefined),
+  /** ঘোরা/ঘুরতে-চাওয়া জেলার id (`lib/districts`); পুরনো ডকে নেই */
+  districts: z.array(z.string()).max(DISTRICT_COUNT).default([]).catch([]),
   ownerUid: z.string().min(1),
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -41,6 +44,7 @@ export type CreateTripInput = {
   note?: string;
   status: TripStatus;
   day?: string;
+  districts?: string[];
 };
 /** `costTaka: null` = খরচ মুছুন */
 export type TripPatch = {
@@ -49,6 +53,8 @@ export type TripPatch = {
   note?: string;
   costTaka?: number | null;
   day?: string;
+  /** ফাঁকা অ্যারে = জেলা মুছুন */
+  districts?: string[];
 };
 
 export class TripNotFoundError extends Error {
