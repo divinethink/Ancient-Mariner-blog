@@ -152,8 +152,8 @@ function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], po
         <Box title={ti(bn.public.travelTitle)}>
           {travel.sections.been && (
             <>
-              <p className="text-center text-sm text-muted">{bn.public.travelSoFar}</p>
               <p className="text-center font-serif">
+                <span className="me-2 text-sm text-muted">{bn.public.travelSoFar}</span>
                 <span className="text-4xl font-bold text-accent-text">{travel.been.length.toLocaleString("bn-BD")}</span>
                 <span className="text-lg text-muted">/{DISTRICT_COUNT.toLocaleString("bn-BD")}</span>
                 <span className="ms-2 text-sm text-muted">{bn.public.travelSideUnit}</span>
@@ -171,7 +171,6 @@ function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], po
           <Link href={TRAVEL_PATH} prefetch={false} className="mt-3 flex min-h-11 items-center justify-center rounded-full border border-line font-semibold text-accent-text">
             {bn.public.travelAll} →
           </Link>
-          <p className="mt-2 text-center text-[0.65rem] text-muted">{bn.trips.mapCredit}</p>
         </Box>
       );
     }
