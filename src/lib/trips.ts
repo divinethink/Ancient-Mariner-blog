@@ -33,6 +33,18 @@ export function sortPlanned<T extends { day?: string | undefined }>(trips: reado
   return [...trips].sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999"));
 }
 
+/** সাল ধরে ভাগ; ইনপুট আগেই `sortBeen` করা। তারিখহীনগুলো শেষে (year = null) */
+export function groupByYear<T extends { day?: string | undefined }>(trips: readonly T[]): { year: number | null; trips: T[] }[] {
+  const groups: { year: number | null; trips: T[] }[] = [];
+  for (const t of trips) {
+    const year = t.day ? Number(t.day.slice(0, 4)) : null;
+    const last = groups[groups.length - 1];
+    if (last && last.year === year) last.trips.push(t);
+    else groups.push({ year, trips: [t] });
+  }
+  return groups;
+}
+
 /** ওই বছরে তারিখ-সহ "গিয়েছি" ট্রিপ (তারিখহীন গোনা হয় না) */
 export const beenInYear = (trips: readonly { status: string; day?: string | undefined }[], year: number): number =>
   trips.filter((t) => t.status === "been" && t.day?.startsWith(`${year}-`)).length;

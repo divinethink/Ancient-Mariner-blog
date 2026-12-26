@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beenInYear, matchesTrip, parseCost, sortBeen, sortPlanned, totalCost, visitDay } from "./trips";
+import { beenInYear, matchesTrip, parseCost, sortBeen, sortPlanned, totalCost, visitDay, groupByYear } from "./trips";
 
 describe("parseCost", () => {
   it("ইংরেজি/বাংলা অঙ্ক, কমা, ৳", () => {
@@ -42,5 +42,12 @@ describe("পরিকল্পনা, বছরের হিসাব ও খ�
     expect(matchesTrip("সাজেক", ["সাজেক ভ্যালি"])).toBe(true);
     expect(matchesTrip("  ", [])).toBe(true);
     expect(matchesTrip("সিলেট", ["কক্সবাজার"])).toBe(false);
+  });
+});
+
+describe("groupByYear", () => {
+  it("সাল ধরে ভাগ করে, তারিখহীন শেষে", () => {
+    const g = groupByYear(sortBeen([{ day: "2025-03-01" }, {}, { day: "2026-01-05" }, { day: "2025-11-20" }]));
+    expect(g.map((x) => [x.year, x.trips.length])).toEqual([[2026, 1], [2025, 2], [null, 1]]);
   });
 });

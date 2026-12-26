@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { TripWithId } from "@/data/tripRepo";
 import { bn } from "@/i18n/bn";
 import { DISTRICTS, DISTRICT_COUNT, districtName, districtSets, divisionProgress } from "@/lib/districts";
@@ -15,7 +15,7 @@ const FILL = {
 };
 
 /** ঘোরা জেলার মানচিত্র ও অগ্রগতি। শুধু owner-এর dashboard-এ */
-export function DistrictMap({ trips, onMark }: { trips: readonly TripWithId[]; onMark: (id: string) => void }) {
+export function DistrictMap({ trips, onMark, children }: { trips: readonly TripWithId[]; onMark: (id: string) => void; children?: ReactNode }) {
   const [picked, setPicked] = useState<string | null>(null);
   const { been, planned, wish } = districtSets(trips);
   const kind = (id: string) => (been.has(id) ? "been" : planned.has(id) ? "planned" : wish.has(id) ? "wish" : "none");
@@ -32,6 +32,8 @@ export function DistrictMap({ trips, onMark }: { trips: readonly TripWithId[]; o
         </p>
         <p className="font-serif text-5xl font-bold leading-none text-accent-text">{bnNum(percent)}<span className="text-2xl">%</span></p>
       </div>
+
+      {children}
 
       <svg viewBox={MAP_VIEWBOX} role="group" aria-label={bn.trips.mapLabel} className="mx-auto block w-full max-w-md px-3">
         {DISTRICTS.map((d) => (

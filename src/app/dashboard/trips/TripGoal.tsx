@@ -48,7 +48,7 @@ export function TripGoal({ year, done }: { year: number; done: number }) {
   const percent = goal ? Math.min(100, Math.round((done / goal) * 100)) : 0;
 
   return (
-    <section className="mb-4 rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
+    <div className="mx-5 border-y border-line py-3">
       {editing ? (
         <div className="space-y-2">
           <label className="block text-sm">
@@ -80,6 +80,6 @@ export function TripGoal({ year, done }: { year: number; done: number }) {
           {goal === 0 && <button type="button" onClick={edit} className={pill}>{bn.trips.goalSet}</button>}
         </div>
       )}
-    </section>
+    </div>
   );
 }
