@@ -7,6 +7,7 @@ import { DISTRICTS, DISTRICT_COUNT, DIVISIONS, districtName, districtSets, divis
 import { labelPoint, zoomBox } from "@/lib/mapGeometry";
 import { TRAVEL_FILL } from "@/lib/publicTravel";
 import { DISTRICT_PATHS, MAP_VIEWBOX } from "./districtPaths";
+import { shareMapImage } from "./shareMapImage";
 
 const bnNum = (n: number) => n.toLocaleString("bn-BD", { useGrouping: false });
 
@@ -18,6 +19,7 @@ export function DistrictMap({ trips, onMark, children }: { trips: readonly TripW
   const box = zoom ? zoomBox(zoomed.map((d) => DISTRICT_PATHS[d.id]!)) : null;
   // বড় করলে রেখার পুরুত্ব যাতে পর্দায় একই দেখায়
   const scale = box ? box.w / 700 : 1;
+  const [share, setShare] = useState<"idle" | "busy" | "failed">("idle");
   const { been, planned, wish } = districtSets(trips);
   const kind = (id: string) => (been.has(id) ? "been" : planned.has(id) ? "planned" : wish.has(id) ? "wish" : "none");
   const LABEL = { been: bn.trips.been, planned: bn.trips.planned, wish: bn.trips.wish, none: bn.trips.notVisited };
@@ -79,6 +81,25 @@ export function DistrictMap({ trips, onMark, children }: { trips: readonly TripW
           </span>
         ))}
       </p>
+
+      <div className="px-5 pb-3 text-center text-sm">
+        <button
+          type="button"
+          disabled={share === "busy"}
+          onClick={(e) => {
+            const host = e.currentTarget.parentElement!;
+            setShare("busy");
+            shareMapImage(host, been, bn.trips.mapCount(bnNum(been.size), bnNum(DISTRICT_COUNT)), `${bnNum(percent)}%`).then(
+              () => setShare("idle"),
+              () => setShare("failed"),
+            );
+          }}
+          className="min-h-11 rounded-full border border-line px-4 disabled:opacity-60"
+        >
+          {share === "busy" ? bn.trips.mapSharing : bn.trips.mapShare}
+        </button>
+        {share === "failed" && <p role="alert" className="mt-2 text-accent-text">{bn.trips.mapShareFailed}</p>}
+      </div>
 
       <div aria-live="polite" className="border-t border-line px-5 py-3 text-sm">
         {picked ? (
