@@ -42,11 +42,12 @@ function NavLink({ l, className }: { l: ResolvedLink; className: string }) {
 /** home=true: header = ব্যানার (সবার উপরে) → নাম+স্লোগান (`hero`; মোবাইলে ডানে ☰) → ডেস্কটপে নেভ বার। অন্য পেজে সাইটের নাম + নেভ। ≥৯০০px-এ পুরো সাইট ওয়ার্ডপ্রেসের মতো একটি বক্স-পেজে (ধাপ ১) */
 export async function PublicShell({ children, sidebar = false, home = false, banner = null, hero = null }: { children: ReactNode; sidebar?: boolean; home?: boolean; banner?: ReactNode; hero?: ReactNode }) {
   const [settings, scopes, pages, popular, diary, shelf, media] = await Promise.all([getPublicSettings(), getPublicScopes(), getPublicPages(), getPopular(), getPublicDiary(), getPublicShelf(), getPublicMedia()]);
-  const showTravel = hasTravel(await getPublicTravel());
+  const travel = await getPublicTravel();
+  const showTravel = hasTravel(travel);
   // default মেনু/footer: শুধু published system পেজের লিংক
   const about = pages.find((p) => p.slug === "about");
   const privacy = pages.find((p) => p.slug === "privacy");
-  const side = sidebar ? sidebarContent(settings, scopes, popular, diary, shelf, media) : null;
+  const side = sidebar ? sidebarContent(settings, scopes, popular, diary, shelf, media, travel) : null;
   const rssInSide = !!side && hasFollowWidget(settings); // sidebar-এ RSS থাকলে footer-এ নয়
   const cats = scopes.filter((s) => s.kind === "category" && s.term);
   const top = cats.filter((s) => !s.term?.parentCategoryId);

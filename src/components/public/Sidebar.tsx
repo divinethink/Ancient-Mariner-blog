@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { DISTRICT_PATHS, MAP_VIEWBOX } from "@/app/dashboard/trips/districtPaths";
 import type { SiteSettings } from "@/data/siteSettingsRepo";
 import { bn } from "@/i18n/bn";
 import { archiveYears } from "@/lib/archive";
@@ -9,6 +10,8 @@ import { DEFAULT_SIDEBAR, resolveLayout, type SidebarWidget } from "@/lib/layout
 import type { PopularRow } from "@/lib/popular";
 import type { Scope } from "@/lib/publicLists";
 import { FEED_PATH } from "@/lib/rss";
+import { DISTRICTS, DISTRICT_COUNT } from "@/lib/districts";
+import { TRAVEL_FILL, TRAVEL_KEYS, TRAVEL_PATH, hasTravel, type PublicTravel } from "@/lib/publicTravel";
 import type { PublicDiary } from "@/data/publicDiary";
 import type { BookWithId } from "@/data/bookRepo";
 import { publicShelf, SHELF_PATH, shownShelf } from "@/lib/books";
@@ -61,7 +64,7 @@ function Box({ title, children, collapsible = false }: { title: string; children
 }
 
 /** একটা widget; দেখানোর মতো কিছু না থাকলে null (খালি ফেসবুক/লিংক/ক্যাটাগরি লুকানো — Mockup §৫) */
-function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], popular: readonly PopularRow[], diary?: PublicDiary, custom?: string, shelf: readonly BookWithId[] = [], media: ReadonlyMap<string, PublicMedia> = new Map()): ReactNode {
+function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], popular: readonly PopularRow[], diary?: PublicDiary, custom?: string, shelf: readonly BookWithId[] = [], media: ReadonlyMap<string, PublicMedia> = new Map(), travel?: PublicTravel): ReactNode {
   const ti = (d: string) => custom || d; // owner-দেওয়া নাম থাকলে সেটা
   const blogCards = () => scopes.find((x) => x.kind === "blog")?.cards ?? [];
   switch (id) {
@@ -140,6 +143,25 @@ function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], po
           </Link>
         </Box>
       ) : null;
+    }
+    case "travel": {
+      // ছোট মানচিত্র ও ভ্রমণ পাতার লিংক; পাবলিক অংশ চালু না থাকলে লুকানো
+      if (!travel || !hasTravel(travel)) return null;
+      const kind = (d: string) => TRAVEL_KEYS.find((k) => travel[k].includes(d)) ?? "none";
+      return (
+        <Box title={ti(bn.public.travelTitle)}>
+          {travel.sections.been && <p className="text-center font-serif font-bold">{bn.public.travelCount(travel.been.length.toLocaleString("bn-BD"), DISTRICT_COUNT.toLocaleString("bn-BD"))}</p>}
+          <svg viewBox={MAP_VIEWBOX} role="img" aria-label={bn.public.travelMap} className="mx-auto mt-2 block w-full max-w-60">
+            {DISTRICTS.map((d) => (
+              <path key={d.id} d={DISTRICT_PATHS[d.id]} fill={TRAVEL_FILL[kind(d.id)]} stroke="var(--surface)" strokeWidth={1.5} strokeLinejoin="round" />
+            ))}
+          </svg>
+          <Link href={TRAVEL_PATH} prefetch={false} className="mt-3 flex min-h-11 items-center justify-center rounded-full border border-line font-semibold text-accent-text">
+            {bn.public.travelAll} →
+          </Link>
+          <p className="mt-2 text-center text-[0.65rem] text-muted">{bn.trips.mapCredit}</p>
+        </Box>
+      );
     }
     case "facebook":
       return s.socialLinks.facebook ? (
@@ -250,13 +272,13 @@ export const hasFollowWidget = (s: SiteSettings): boolean =>
   !hasSubscribe(s) && resolveLayout(s.layout.sidebar, DEFAULT_SIDEBAR).some((w) => w.id === "follow" && w.enabled);
 
 /** `layout.sidebar` অনুযায়ী চালু widget-গুলো; কিছুই না থাকলে null (কলার গ্রিড বানায় না) */
-export function sidebarContent(s: SiteSettings, scopes: readonly Scope[], popular: readonly PopularRow[], diary?: PublicDiary, shelf: readonly BookWithId[] = [], media?: ReadonlyMap<string, PublicMedia>): ReactNode {
+export function sidebarContent(s: SiteSettings, scopes: readonly Scope[], popular: readonly PopularRow[], diary?: PublicDiary, shelf: readonly BookWithId[] = [], media?: ReadonlyMap<string, PublicMedia>, travel?: PublicTravel): ReactNode {
   const blocks = resolveLayout(s.layout.sidebar, DEFAULT_SIDEBAR)
     .filter((w) => w.enabled)
     // ইমেইল-সাবস্ক্রাইব (follow) সবসময় সবার নিচে (owner-সিদ্ধান্ত ২০২৬-১২-২৩)
     .sort((a, b) => Number(a.id === "follow") - Number(b.id === "follow"))
     .flatMap((w) => {
-      const b = widget(w.id, s, scopes, popular, diary, w.title, shelf, media);
+      const b = widget(w.id, s, scopes, popular, diary, w.title, shelf, media, travel);
       return b ? [<div key={w.id}>{b}</div>] : [];
     });
   return blocks.length ? <aside aria-label={bn.public.sidebarLabel} className="space-y-4">{blocks}</aside> : null;
