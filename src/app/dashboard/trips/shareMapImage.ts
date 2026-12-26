@@ -1,11 +1,13 @@
 // ঘোরা জেলার মানচিত্র PNG বানিয়ে শেয়ার করে। ছবিতে শুধু ঘোরা জেলা ও সংখ্যা; জায়গার নাম, নোট, খরচ, পরিকল্পনা নয়।
 import { bn } from "@/i18n/bn";
 import { DISTRICTS } from "@/lib/districts";
+import { labelPoint } from "@/lib/mapGeometry";
 import { TRAVEL_FILL } from "@/lib/publicTravel";
 import { DISTRICT_PATHS } from "./districtPaths";
 
 const W = 1080;
 const H = 1440;
+const SHARP = 2; // ছোট নামগুলো বড় করে দেখলেও যেন স্পষ্ট থাকে
 
 async function draw(host: HTMLElement, been: ReadonlySet<string>, count: string, percent: string): Promise<Blob> {
   // canvas CSS variable বোঝে না, তাই থিমের রং আগে বের করে নেওয়া
@@ -20,11 +22,13 @@ async function draw(host: HTMLElement, been: ReadonlySet<string>, count: string,
   probe.remove();
 
   const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = W * SHARP;
+  canvas.height = H * SHARP;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas");
-  const lines = [bn.trips.mapTitle, count, percent, bn.trips.mapCredit].join(" ");
+  ctx.scale(SHARP, SHARP);
+  const visited = DISTRICTS.filter((d) => been.has(d.id));
+  const lines = [bn.trips.mapTitle, count, percent, bn.trips.mapCredit, ...visited.map((d) => d.name)].join(" ");
   await Promise.all([400, 700].map((weight) => document.fonts.load(`${weight} 40px ${family}`, lines)));
 
   const text = (value: string, y: number, size: number, weight: number, fill: string) => {
@@ -50,6 +54,17 @@ async function draw(host: HTMLElement, been: ReadonlySet<string>, count: string,
     ctx.fillStyle = been.has(d.id) ? paint.been : paint.none;
     ctx.fill(path);
     ctx.stroke(path);
+  }
+  // নাম শুধু ঘোরা জেলার, সব জেলা আঁকা শেষে (পাশের জেলা যেন নাম ঢেকে না দেয়)
+  ctx.font = `700 13px ${family}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 3.5;
+  ctx.fillStyle = paint.text;
+  for (const d of visited) {
+    const at = labelPoint(DISTRICT_PATHS[d.id]!);
+    ctx.strokeText(d.name, at.x, at.y);
+    ctx.fillText(d.name, at.x, at.y);
   }
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/png"));
 }
