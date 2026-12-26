@@ -1409,7 +1409,7 @@ export const bn = {
     place: "স্থান",
   },
   trips: {
-    title: "Travel Plan & Record",
+    title: "ভ্রমণ পাতা",
     menu: "ভ্রমণ পাতা",
     intro: "কোথায় যেতে চাই, কোথায় যাওয়ার পরিকল্পনা আর কোথায় গিয়েছি — এসব নিয়েই এই পাতা।",
     more: "আরও",
@@ -1456,6 +1456,8 @@ export const bn = {
     startPost: "ভ্রমণ-লেখা শুরু করুন",
     editBtn: "জেলা, নোট ও খরচ",
     mapLabel: "জেলা-মানচিত্র",
+    mapZoomLabel: "মানচিত্রে বিভাগ বড় করে দেখুন",
+    mapWhole: "সারা দেশ",
     mapTitle: "ঘোরা জেলা",
     mapCount: (done: string, total: string) => `${total}টি জেলার মধ্যে ${done}টি`,
     mapHint: "জেলার ওপর চাপলে নাম ও ভ্রমণ দেখাবে।",

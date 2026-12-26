@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from "react";
 import type { TripWithId } from "@/data/tripRepo";
 import { bn } from "@/i18n/bn";
-import { DISTRICTS, DISTRICT_COUNT, districtName, districtSets, divisionProgress } from "@/lib/districts";
+import { DISTRICTS, DISTRICT_COUNT, DIVISIONS, districtName, districtSets, divisionProgress, type Division } from "@/lib/districts";
+import { labelPoint, zoomBox } from "@/lib/mapGeometry";
 import { TRAVEL_FILL } from "@/lib/publicTravel";
 import { DISTRICT_PATHS, MAP_VIEWBOX } from "./districtPaths";
 
@@ -12,6 +13,11 @@ const bnNum = (n: number) => n.toLocaleString("bn-BD", { useGrouping: false });
 /** ঘোরা জেলার মানচিত্র ও অগ্রগতি। শুধু owner-এর dashboard-এ */
 export function DistrictMap({ trips, onMark, children }: { trips: readonly TripWithId[]; onMark: (id: string) => void; children?: ReactNode }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<Division | null>(null);
+  const zoomed = zoom ? DISTRICTS.filter((d) => d.division === zoom) : [];
+  const box = zoom ? zoomBox(zoomed.map((d) => DISTRICT_PATHS[d.id]!)) : null;
+  // বড় করলে রেখার পুরুত্ব যাতে পর্দায় একই দেখায়
+  const scale = box ? box.w / 700 : 1;
   const { been, planned, wish } = districtSets(trips);
   const kind = (id: string) => (been.has(id) ? "been" : planned.has(id) ? "planned" : wish.has(id) ? "wish" : "none");
   const LABEL = { been: bn.trips.been, planned: bn.trips.planned, wish: bn.trips.wish, none: bn.trips.notVisited };
@@ -30,14 +36,23 @@ export function DistrictMap({ trips, onMark, children }: { trips: readonly TripW
 
       {children}
 
-      <svg viewBox={MAP_VIEWBOX} role="group" aria-label={bn.trips.mapLabel} className="mx-auto block w-full max-w-md px-3">
+      <div role="group" aria-label={bn.trips.mapZoomLabel} className="flex gap-2 overflow-x-auto px-5 py-2">
+        {[null, ...DIVISIONS].map((d) => (
+          <button key={d ?? "all"} type="button" aria-pressed={zoom === d} onClick={() => { setZoom(d); setPicked(null); }} className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${zoom === d ? "bg-btn-bg text-btn-tx" : "border border-line"}`}>
+            {d ?? bn.trips.mapWhole}
+          </button>
+        ))}
+      </div>
+
+      <svg viewBox={box ? `${box.x} ${box.y} ${box.w} ${box.h}` : MAP_VIEWBOX} role="group" aria-label={bn.trips.mapLabel} className="mx-auto block w-full max-w-md px-3">
         {DISTRICTS.map((d) => (
           <path
             key={d.id}
             d={DISTRICT_PATHS[d.id]}
             fill={TRAVEL_FILL[kind(d.id)]}
+            opacity={zoom && d.division !== zoom ? 0.2 : 1}
             stroke={picked === d.id ? "var(--text)" : "var(--surface)"}
-            strokeWidth={picked === d.id ? 4 : 1.5}
+            strokeWidth={(picked === d.id ? 4 : 1.5) * scale}
             strokeLinejoin="round"
             onClick={() => setPicked(d.id)}
             className="cursor-pointer"
@@ -45,6 +60,15 @@ export function DistrictMap({ trips, onMark, children }: { trips: readonly TripW
             <title>{d.name}</title>
           </path>
         ))}
+        {box &&
+          zoomed.map((d) => {
+            const at = labelPoint(DISTRICT_PATHS[d.id]!);
+            return (
+              <text key={d.id} x={at.x} y={at.y} textAnchor="middle" dominantBaseline="middle" fontSize={box.w / 32} fontWeight={600} fill="var(--text)" stroke="var(--surface)" strokeWidth={box.w / 130} strokeLinejoin="round" paintOrder="stroke" className="pointer-events-none select-none">
+                {d.name}
+              </text>
+            );
+          })}
       </svg>
 
       <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-5 py-2 text-xs text-muted">
