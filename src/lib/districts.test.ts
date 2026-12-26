@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { DISTRICT_PATHS } from "@/app/dashboard/trips/districtPaths";
-import { DISTRICTS, DIVISIONS, cleanDistricts, districtSets, divisionProgress } from "./districts";
+import { DISTRICTS, DIVISIONS, byDivision, cleanDistricts, districtSets, divisionProgress } from "./districts";
 
 describe("জেলা-তালিকা", () => {
   it("৬৪টি আলাদা জেলা, প্রতিটির মানচিত্র-অংশ আছে", () => {
     expect(new Set(DISTRICTS.map((d) => d.id)).size).toBe(64);
     expect(Object.keys(DISTRICT_PATHS).sort()).toEqual(DISTRICTS.map((d) => d.id).sort());
     expect(DIVISIONS).toHaveLength(8);
+  });
+  it("বিভাগ ধরে সাজায়; খালি বিভাগ বাদ", () => {
+    expect(byDivision(["sylhet", "dhaka", "x"])).toEqual([
+      { name: "ঢাকা", total: 13, ids: ["dhaka"] },
+      { name: "সিলেট", total: 4, ids: ["sylhet"] },
+    ]);
   });
   it("অচেনা/পুনরাবৃত্ত id বাদ", () => {
     expect(cleanDistricts(["sylhet", "x", "sylhet", "dhaka"])).toEqual(["dhaka", "sylhet"]);

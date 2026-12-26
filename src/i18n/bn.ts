@@ -765,6 +765,8 @@ export const bn = {
     shelfWidgetTitle: "এখন যা পড়ছি",
     travelTitle: "ভ্রমণ পাতা",
     travelAll: "পুরো ভ্রমণ পাতা",
+    travelSideUnit: "জেলা ঘোরা",
+    travelDivisionEmpty: "এই বিভাগের কোনো জেলা এখনো তালিকায় নেই।",
     travelDesc: "কোথায় গিয়েছি আর কোথায় যাব।",
     travelEmpty: "এখানে এখনো কিছু যোগ করা হয়নি।",
     travelMap: "বাংলাদেশের জেলা-মানচিত্র",

@@ -65,11 +65,11 @@ export async function PublicShell({ children, sidebar = false, home = false, ban
         {bn.public.travelTitle}
       </Link>
     ) : null;
-  const links = (cls: string) =>
+  const links = (cls: string, inMenu = false) =>
     custom ? (
       <>
         {custom.map((l, i) => <NavLink key={`${i}-${l.href}`} l={l} className={cls} />)}
-        {travelLink(cls)}
+        {!inMenu && travelLink(cls)}
       </>
     ) : (
       <>
@@ -109,7 +109,7 @@ export async function PublicShell({ children, sidebar = false, home = false, ban
                   {bn.public.diaryNav}
                 </Link>
               )}
-              {travelLink(cls)}
+              {!inMenu && travelLink(cls)}
               {about && (
                 <Link href={pagePath(about.slug)} prefetch={false} className={cls}>
                   {about.title}
@@ -136,7 +136,7 @@ export async function PublicShell({ children, sidebar = false, home = false, ban
               <div className="min-w-0 flex-1 text-start min-[760px]:text-center">{hero}</div>
               <MobileMenu>
                 <SearchBox className="flex px-1 pb-1" />
-                {links(menuRow)}
+                {links(menuRow, true)}
                 <ThemeToggle inMenu />
               </MobileMenu>
             </div>
@@ -160,7 +160,7 @@ export async function PublicShell({ children, sidebar = false, home = false, ban
             <div className="ms-auto min-[760px]:hidden">
               <MobileMenu>
                 <SearchBox className="flex px-1 pb-1" />
-                {links(menuRow)}
+                {links(menuRow, true)}
                 <ThemeToggle inMenu />
               </MobileMenu>
             </div>

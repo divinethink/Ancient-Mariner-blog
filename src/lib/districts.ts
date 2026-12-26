@@ -98,3 +98,10 @@ export const divisionProgress = (been: ReadonlySet<string>): { name: Division; t
     const all = DISTRICTS.filter((d) => d.division === name);
     return { name, total: all.length, done: all.filter((d) => been.has(d.id)).length };
   });
+
+/** দেওয়া জেলাগুলো বিভাগ ধরে; যে বিভাগে একটিও নেই সেটা বাদ */
+export const byDivision = (ids: readonly string[]): { name: Division; total: number; ids: string[] }[] =>
+  DIVISIONS.map((name) => {
+    const all = DISTRICTS.filter((d) => d.division === name);
+    return { name, total: all.length, ids: all.filter((d) => ids.includes(d.id)).map((d) => d.id) };
+  }).filter((g) => g.ids.length > 0);

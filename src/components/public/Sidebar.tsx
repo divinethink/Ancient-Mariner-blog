@@ -150,8 +150,19 @@ function widget(id: SidebarWidget, s: SiteSettings, scopes: readonly Scope[], po
       const kind = (d: string) => TRAVEL_KEYS.find((k) => travel[k].includes(d)) ?? "none";
       return (
         <Box title={ti(bn.public.travelTitle)}>
-          {travel.sections.been && <p className="text-center font-serif font-bold">{bn.public.travelCount(travel.been.length.toLocaleString("bn-BD"), DISTRICT_COUNT.toLocaleString("bn-BD"))}</p>}
-          <svg viewBox={MAP_VIEWBOX} role="img" aria-label={bn.public.travelMap} className="mx-auto mt-2 block w-full max-w-60">
+          {travel.sections.been && (
+            <>
+              <p className="text-center font-serif">
+                <span className="text-4xl font-bold text-accent-text">{travel.been.length.toLocaleString("bn-BD")}</span>
+                <span className="text-lg text-muted">/{DISTRICT_COUNT.toLocaleString("bn-BD")}</span>
+                <span className="ms-2 text-sm text-muted">{bn.public.travelSideUnit}</span>
+              </p>
+              <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-line">
+                <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${(travel.been.length / DISTRICT_COUNT) * 100}%` }} />
+              </span>
+            </>
+          )}
+          <svg viewBox={MAP_VIEWBOX} role="img" aria-label={bn.public.travelMap} className="mx-auto mt-3 block w-full max-w-36">
             {DISTRICTS.map((d) => (
               <path key={d.id} d={DISTRICT_PATHS[d.id]} fill={TRAVEL_FILL[kind(d.id)]} stroke="var(--surface)" strokeWidth={1.5} strokeLinejoin="round" />
             ))}
