@@ -61,7 +61,6 @@ export function PostArticle({
         </figure>
       )}
       <Toc items={toc} />
-      {poem && <div aria-hidden="true" className="poem-orn mt-5">◆</div>}
       <div className={`reading mt-6${poem ? " reading-poem" : ""}`}>
         <PostBody body={body} anchors={anchors} media={media} />
       </div>

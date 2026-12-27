@@ -29,7 +29,7 @@ export function FeaturedCard({ c }: { c: CardView }) {
       </p>
       {c.lines ? <PoemLines lines={c.lines} className="mt-3" /> : c.excerpt && <p className="mt-3 text-muted">{c.excerpt}</p>}
       <div className="text-right">
-        <Link href={c.href} prefetch={false} className="mt-3 inline-flex min-h-11 items-center text-accent-text underline">
+        <Link href={c.href} prefetch={false} className="mt-3 inline-flex min-h-11 items-center text-accent-text">
           {bn.public.readMore} →
         </Link>
       </div>
