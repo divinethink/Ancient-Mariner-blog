@@ -50,7 +50,7 @@ export function PostCard({ c, compact = false }: { c: CardView; compact?: boolea
   const poem = c.lines;
   const centered = poem && !c.cover;
   return (
-    <article className={`flex gap-3 rounded-2xl border border-line bg-surface ${centered ? "px-4 py-6 text-center" : "p-4"}`}>
+    <article className={`flex gap-3 rounded-2xl border border-line bg-surface ${centered ? "px-3 py-6 text-center" : "p-4"}`}>
       {c.cover && (
         <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-line sm:h-36 sm:w-52">
           <Cover cover={c.cover} sizes="(min-width: 640px) 208px, 112px" />
@@ -69,12 +69,20 @@ export function PostCard({ c, compact = false }: { c: CardView; compact?: boolea
             {c.title || bn.library.untitled}
           </Link>
         </h3>
-        {poem && <PoemLines lines={poem} className="mt-2" />}
+        {poem && <PoemLines lines={poem} className="mt-2 text-[0.9375rem]" />}
         <p className={`${poem ? "mt-4" : "mt-1"} text-sm text-muted`}>
           {c.dateISO && <time dateTime={c.dateISO}>{c.dateLabel}</time>}
           {!poem && c.minutes > 0 && ` · ${bn.public.readMinutes(c.minutes)}`}
         </p>
         {!poem && c.excerpt && <p className="mt-2 line-clamp-2 text-muted">{c.excerpt}</p>}
+        <Link
+          href={c.href}
+          prefetch={false}
+          aria-label={`${bn.public.readMore}: ${c.title || bn.library.untitled}`}
+          className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text"
+        >
+          {bn.public.readMore} →
+        </Link>
       </div>
     </article>
   );
