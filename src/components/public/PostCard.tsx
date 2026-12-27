@@ -75,14 +75,16 @@ export function PostCard({ c, compact = false }: { c: CardView; compact?: boolea
           {!poem && c.minutes > 0 && ` · ${bn.public.readMinutes(c.minutes)}`}
         </p>
         {!poem && c.excerpt && <p className="mt-2 line-clamp-2 text-muted">{c.excerpt}</p>}
-        <Link
-          href={c.href}
-          prefetch={false}
-          aria-label={`${bn.public.readMore}: ${c.title || bn.library.untitled}`}
-          className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text"
-        >
-          {bn.public.readMore} →
-        </Link>
+        <div className="text-right">
+          <Link
+            href={c.href}
+            prefetch={false}
+            aria-label={`${bn.public.readMore}: ${c.title || bn.library.untitled}`}
+            className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text"
+          >
+            {bn.public.readMore} →
+          </Link>
+        </div>
       </div>
     </article>
   );
