@@ -326,19 +326,10 @@ main:has(.dash-shell) {
   background-repeat: no-repeat;
 }
 
-/* কবিতা: অক্ষর একটু ছোট ও দুই পাশের ফাঁক কম, যাতে চরণ কম ভাঙে ("Aa"-র তিন আকার বহাল) */
-.reading.reading-poem {
-  font-size: 17.5px;
-}
-[data-rsize="s"] .reading.reading-poem {
-  font-size: 16px;
-}
-[data-rsize="l"] .reading.reading-poem {
-  font-size: 20px;
-}
+/* কবিতা: অক্ষর অন্য লেখার সমান; ফোনে দুই পাশের ফাঁক কম, যাতে চরণ কম ভাঙে */
 @media (max-width: 639px) {
   .reading.reading-poem {
-    margin-inline: -10px;
+    margin-inline: -18px;
   }
 }
 /* কবিতার শেষের অলংকরণ */
