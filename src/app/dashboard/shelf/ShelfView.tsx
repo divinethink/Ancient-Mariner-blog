@@ -234,17 +234,18 @@ export function ShelfView() {
     setCategory(c);
     setLimit(PAGE);
   };
-  const catChip = (name: string, label: string) => (
-    <button
-      key={name}
-      type="button"
-      aria-pressed={activeCategory === name}
-      onClick={() => chooseCategory(name)}
-      className={`min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm ${activeCategory === name ? "border-btn-bg bg-btn-bg text-btn-tx" : "border-line bg-surface"}`}
-    >
-      {label}
-    </button>
-  );
+  const catRow = (name: string, label: string, count: string) => {
+    const on = activeCategory === name;
+    return (
+      <li key={name}>
+        <button type="button" aria-pressed={on} onClick={() => chooseCategory(name)} className={`flex min-h-11 w-full items-center gap-2 px-3 py-1.5 text-left text-sm ${on ? "bg-btn-bg font-semibold text-btn-tx" : ""}`}>
+          <span className="flex w-4 shrink-0 justify-center">{on && <Icon name="check" size={16} strokeWidth={3} />}</span>
+          <span className="min-w-0 flex-1 break-words">{label}</span>
+          <span className={`shrink-0 text-xs ${on ? "" : "text-muted"}`}>{count}</span>
+        </button>
+      </li>
+    );
+  };
 
   const markName = (m: Mark) => (m === "s" ? bn.shelf.summary : "★".repeat(Number(m)));
   const chosen = [
@@ -428,15 +429,6 @@ export function ShelfView() {
             </div>
           }
         >
-          {stats.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-sm font-semibold">{bn.shelf.categoriesLabel}</p>
-              <div role="group" aria-label={bn.shelf.categoriesLabel} className="flex flex-wrap gap-2">
-                {catChip("", bn.shelf.allCategories)}
-                {stats.map((c) => catChip(c.name, `${c.name} ${bnNum(c.finished)}/${bnNum(c.total)}`))}
-              </div>
-            </div>
-          )}
           {hasMarks && (
             <div className="space-y-2">
               <p className="text-sm font-semibold">{bn.shelf.markFilterLabel}</p>
@@ -455,15 +447,24 @@ export function ShelfView() {
               />
             </div>
           )}
-          <label className="block space-y-2 pb-2 text-sm font-semibold">
-            {bn.shelf.sortLabel}
-            <select value={sort} onChange={(e) => setSort(e.target.value as BookSort)} className={`${field} font-normal`}>
+          <label className="flex items-center gap-3 text-sm font-semibold">
+            <span className="shrink-0">{bn.shelf.sortLabel}</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as BookSort)} className={`${field} min-w-0 flex-1 py-2 font-normal`}>
               <option value="priority">{bn.shelf.sortPriority}</option>
               <option value="recent">{bn.shelf.sortRecent}</option>
               <option value="title">{bn.shelf.sortTitle}</option>
               <option value="author">{bn.shelf.sortAuthor}</option>
             </select>
           </label>
+          {stats.length > 0 && (
+            <div className="space-y-2 pb-2">
+              <p className="text-sm font-semibold">{bn.shelf.categoriesLabel}</p>
+              <ul aria-label={bn.shelf.categoriesLabel} className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+                {catRow("", bn.shelf.allCategories, bnNum(all.length))}
+                {stats.map((c) => catRow(c.name, c.name, `${bnNum(c.finished)}/${bnNum(c.total)}`))}
+              </ul>
+            </div>
+          )}
         </DiarySheet>
       )}
 
