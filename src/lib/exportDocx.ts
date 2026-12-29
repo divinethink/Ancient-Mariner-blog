@@ -3,6 +3,7 @@
 // বাংলা: complex-script ফন্ট (w:cs) + ভাষা bn-BD + boldCs/italicsCs/szCs — নইলে Word-এ বাংলা bold/size ঠিক হয় না।
 import type { Paragraph } from "docx";
 import { formatDate } from "./datetime";
+import { DOCX_FONT, MUTED, NAVY, PAGE, embeddedFonts, pageFrame } from "./docxDesign";
 import { isSafeHref } from "./editor-nodes";
 import { imagePlaceholder } from "./imageText";
 import { parseBody, type DocNode } from "./editorDoc";
@@ -11,13 +12,6 @@ import { bundleNote, groupByCategory, type BundleMeta, type ExportPost } from ".
 type Docx = typeof import("docx");
 
 export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-// Latin = Calibri; বাংলা (complex script) = Nirmala UI (Windows/Word-এ বিল্ট-ইন; অন্য জায়গায় Word নিজে বিকল্প ফন্ট নেয়)
-export const DOCX_FONT = {
-  ascii: "Calibri",
-  hAnsi: "Calibri",
-  eastAsia: "Calibri",
-  cs: "Nirmala UI",
-} as const;
 const SIZE = 24; // ১২pt (half-points); বাংলা হরফ ছোট দেখায় বলে ১১ নয়
 const MAX_LIST_LEVEL = 3;
 const LINK_COLOR = "0563C1";
@@ -146,8 +140,8 @@ const headStyle = (size: number, color?: string) => ({
   paragraph: { spacing: { before: 280, after: 120 }, keepNext: true },
 });
 
-/** লেখাগুলো → .docx বাইট (ArrayBuffer)। `docx` এখানেই lazy লোড হয়। */
-export async function buildDocx(posts: ExportPost[], meta: BundleMeta): Promise<ArrayBuffer> {
+/** লেখাগুলো → .docx বাইট (ArrayBuffer)। `docx` এখানেই lazy লোড হয়। প্রচ্ছদ → ক্লিকযোগ্য সূচিপত্র → লেখা */
+export async function buildDocx(posts: ExportPost[], meta: BundleMeta, font?: Uint8Array): Promise<ArrayBuffer> {
   const d = await import("docx");
   const ctx: Ctx = { d, ordInstance: 0 };
   const plain = (text: string, extra: { italics?: boolean; color?: string } = {}) =>
@@ -158,44 +152,73 @@ export async function buildDocx(posts: ExportPost[], meta: BundleMeta): Promise<
       color: extra.color,
     });
 
-  const children: Paragraph[] = [
-    new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [plain(meta.heading)] }),
+  const groups = groupByCategory(posts);
+  const titleOf = (p: ExportPost) => p.title || "(শিরোনামহীন)";
+  const link = (text: string, anchor: string, level: 1 | 2) =>
     new d.Paragraph({
-      children: [plain(bundleNote(meta, posts.length), { italics: true, color: "666666" })],
+      indent: { left: level === 2 ? 440 : 0 },
+      spacing: { before: level === 1 ? 160 : 0, after: 40 },
+      children: [
+        new d.InternalHyperlink({
+          anchor,
+          children: [new d.TextRun({ text, color: NAVY, bold: level === 1, boldComplexScript: level === 1 })],
+        }),
+      ],
+    });
+  const marked = (text: string, anchor: string) => new d.Bookmark({ id: anchor, children: [plain(text)] });
+
+  const cover: Paragraph[] = [
+    new d.Paragraph({
+      heading: d.HeadingLevel.TITLE,
+      alignment: d.AlignmentType.CENTER,
+      spacing: { before: 4200, after: 240 },
+      children: [plain(meta.heading)],
     }),
+    new d.Paragraph({
+      spacing: { after: 320 },
+      indent: { left: 2800, right: 2800 },
+      border: { bottom: { style: d.BorderStyle.DOUBLE, size: 8, space: 1, color: NAVY } },
+      children: [],
+    }),
+    new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: [plain(bundleNote(meta, posts.length), { color: MUTED })] }),
   ];
-  groupByCategory(posts).forEach((g, gi) => {
+  const children: Paragraph[] = [
+    new d.Paragraph({ spacing: { after: 200 }, children: [new d.TextRun({ text: "সূচিপত্র", color: NAVY, size: 36, sizeComplexScript: 36, bold: true, boldComplexScript: true })] }),
+    ...groups.flatMap((g, gi) => [link(g.category, `c${gi}`, 1), ...g.posts.map((p, pi) => link(titleOf(p), `p${gi}_${pi}`, 2))]),
+  ];
+  groups.forEach((g, gi) => {
     children.push(
       new d.Paragraph({
         heading: d.HeadingLevel.HEADING_1,
-        pageBreakBefore: gi > 0,
-        children: [plain(g.category)],
+        pageBreakBefore: true,
+        children: [marked(g.category, `c${gi}`)],
       }),
     );
-    for (const p of g.posts) {
+    g.posts.forEach((p, pi) => {
       children.push(
         new d.Paragraph({
           heading: d.HeadingLevel.HEADING_2,
-          children: [plain(p.title || "(শিরোনামহীন)")],
+          children: [marked(titleOf(p), `p${gi}_${pi}`)],
         }),
       );
       if (p.whenMs !== null) {
         children.push(
           new d.Paragraph({
             children: [
-              plain(formatDate(p.whenMs, meta.timeZone), { italics: true, color: "666666" }),
+              plain(formatDate(p.whenMs, meta.timeZone), { italics: true, color: MUTED }),
             ],
           }),
         );
       }
       const doc = parseBody(p.body);
       for (const n of doc.content ?? []) children.push(...blockToParas(ctx, n, { quote: false }));
-    }
+    });
   });
 
   const file = new d.Document({
     creator: meta.heading,
     title: meta.heading,
+    ...embeddedFonts(font),
     numbering: {
       config: [
         { reference: "bul", levels: levels(d, false) },
@@ -213,14 +236,17 @@ export async function buildDocx(posts: ExportPost[], meta: BundleMeta): Promise<
           },
           paragraph: { spacing: { line: 336, after: 120 } },
         },
-        title: headStyle(44),
-        heading1: headStyle(36, "A94E2F"),
-        heading2: headStyle(30),
-        heading3: headStyle(26),
-        heading4: headStyle(24),
+        title: headStyle(72, NAVY),
+        heading1: headStyle(36, NAVY),
+        heading2: headStyle(30, NAVY),
+        heading3: headStyle(26, NAVY),
+        heading4: headStyle(24, NAVY),
       },
     },
-    sections: [{ children }],
+    sections: [
+      { properties: { page: PAGE }, children: cover },
+      { properties: { page: { ...PAGE, pageNumbers: { start: 1 } } }, ...pageFrame(d, meta.heading), children },
+    ],
   });
   return d.Packer.toArrayBuffer(file);
 }

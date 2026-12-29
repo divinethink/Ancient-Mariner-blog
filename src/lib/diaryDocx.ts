@@ -1,11 +1,11 @@
 // দিনলিপি → Word (.docx) — ব্রাউজারে তৈরি, শুধু read। `docx` lazy import (প্রথম লোডে ঢোকে না)।
 // রুলড লাইন = প্রতি লাইনের নিচে পাতলা রেখা (Word-এ হুবহু ছাপার মতো নয়, কাছাকাছি); থিমের রং = পাতার পটভূমি + লেখা/তারিখের রং।
-// ফন্ট: Word-এ হ্যান্ডরাইটিং ফন্ট embed হয় না — বাংলা Nirmala UI (বিল্ট-ইন); হ্যান্ডরাইটিং চাইলে PDF নিন।
+// ফন্ট: বাংলা Noto Serif Bengali (এমবেড); হ্যান্ডরাইটিং ফন্ট Word-এ যায় না, চাইলে PDF নিন। প্রচ্ছদের পরের পাতায় header ও পৃষ্ঠা-নম্বর।
 import type { Paragraph, Table } from "docx";
 import { bookToc, type BookCover } from "./diaryBook";
 import { dayParts, type DownloadEntry } from "./diaryExport";
 import type { DiaryTheme } from "./diaryLook";
-import { DOCX_FONT } from "./exportDocx";
+import { A4, DOCX_FONT, MARGIN, PAGE, embeddedFonts, pageFrame } from "./docxDesign";
 
 /** থিম → Word-এর রং (hex, # ছাড়া): পটভূমি · লেখা · তারিখ/শিরোনাম · রুল-রেখা */
 export const DOCX_PALETTE: Record<DiaryTheme, { bg: string; ink: string; acc: string; line: string }> = {
@@ -25,8 +25,6 @@ export const DOCX_PALETTE: Record<DiaryTheme, { bg: string; ink: string; acc: st
 
 export const DIARY_DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const SIZE = 26; // ১৩pt (half-points)
-const A4 = { width: 11906, height: 16838 };
-const MARGIN = 1134; // ২ সেমি
 const COVER_H = 16700; // বই-মলাট: মার্জিনহীন পুরো পাতা (A4 উচ্চতার সামান্য কম — পরের ফাঁকা পাতা ঠেকাতে)
 
 /** বই-মলাটের রং (hex, # ছাড়া): পটভূমি · সোনালি লেখা */
@@ -46,7 +44,11 @@ export type DiaryDocxOpts = {
   bookTitle?: string;
   /** মাসভিত্তিক সূচিপত্র যোগ করা হবে কিনা (+ শিরোনাম ও টীকা) */
   toc?: { title: string; note: string; entriesLabel: (n: string) => string };
+  /** Noto Serif Bengali — দিলে ফাইলে এমবেড হয় */
+  font?: Uint8Array | undefined;
 };
+
+const monthAnchor = (month: string) => `m${month.replace("-", "_")}`;
 
 /** এন্ট্রিগুলো → .docx বাইট। মলাট + প্রতি এন্ট্রি নতুন পাতায় */
 export async function buildDiaryDocx(entries: readonly DownloadEntry[], o: DiaryDocxOpts): Promise<ArrayBuffer> {
@@ -67,7 +69,7 @@ export async function buildDiaryDocx(entries: readonly DownloadEntry[], o: Diary
 
   const children: (Paragraph | Table)[] = [];
   const coverChildren: (Paragraph | Table)[] = [];
-  let fresh = o.cover === "navy" || o.cover === "red"; // নতুন section-এর শুরুতে (বই-মলাটের পর) আলাদা page-break লাগে না
+  let fresh = true; // প্রচ্ছদের পর নতুন section — তার শুরুতে আলাদা page-break লাগে না
   const book = o.cover === "navy" || o.cover === "red" ? BOOK_COLORS[o.cover] : null;
   if (book) {
     // মলাট = এক-ঘরের টেবিল (পুরো পাতার উচ্চতা, রঙিন পটভূমি) — Word-এ পাতা-জোড়া পটভূমি আলাদা করা যায় না
@@ -101,9 +103,11 @@ export async function buildDiaryDocx(entries: readonly DownloadEntry[], o: Diary
       new d.Paragraph({ spacing: { before: 0, after: 0, line: 20, lineRule: d.LineRuleType.EXACT }, children: [new d.TextRun({ text: "", size: 2 })] }),
     );
   } else {
-    children.push(
-      centered(o.title, 80, 3600, true, pal.acc),
-      centered(o.subtitle, 40, 200),
+    coverChildren.push(
+      centered(o.title, 80, 4000, true, pal.acc),
+      new d.Paragraph({ shading, spacing: { after: 320 }, indent: { left: 2800, right: 2800 }, border: { bottom: { style: d.BorderStyle.DOUBLE, size: 8, space: 1, color: pal.acc } }, children: [] }),
+      centered(o.subtitle, 40, 0),
+      centered(o.countLine, 26, 120),
     );
   }
   if (o.toc) {
@@ -117,7 +121,12 @@ export async function buildDiaryDocx(entries: readonly DownloadEntry[], o: Diary
             shading,
             spacing: { after: 100 },
             tabStops: [{ type: d.TabStopType.RIGHT, position: 9638, leader: d.LeaderType.DOT }],
-            children: [run(`${r.label}\t${o.toc.entriesLabel(r.count.toLocaleString("bn-BD", { useGrouping: false }))}`, { size: 28 })],
+            children: [
+              new d.InternalHyperlink({
+                anchor: monthAnchor(r.key),
+                children: [run(`${r.label}\t${o.toc.entriesLabel(r.count.toLocaleString("bn-BD", { useGrouping: false }))}`, { size: 28 })],
+              }),
+            ],
           }),
         );
       }
@@ -125,8 +134,13 @@ export async function buildDiaryDocx(entries: readonly DownloadEntry[], o: Diary
     }
   }
 
+  const anchored = new Set<string>(); // প্রতি মাসের প্রথম পাতায় সূচির বুকমার্ক
   entries.forEach((e) => {
+    const month = e.day.slice(0, 7);
     const parts = dayParts(e.day);
+    const dateRun = run(parts ? parts.long : e.day, { size: 40, bold: true, color: pal.acc });
+    const dateChild = o.toc && !anchored.has(month) ? new d.Bookmark({ id: monthAnchor(month), children: [dateRun] }) : dateRun;
+    anchored.add(month);
     const brk = !fresh;
     fresh = false;
     // পাতার শুরুতে ১pt-র অনুচ্ছেদ: টেবিলে page-break বসানো যায় না, তাই নতুন পাতা এটাই শুরু করে
@@ -138,7 +152,7 @@ export async function buildDiaryDocx(entries: readonly DownloadEntry[], o: Diary
       ...(meta ? [new d.Paragraph({ shading, spacing: { after: 40 }, children: [run(meta, { size: 22, color: pal.acc })] })] : []),
     ];
     const right: Paragraph[] = [
-      new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, alignment: d.AlignmentType.RIGHT, shading, spacing: { before: 0, after: 20 }, children: [run(parts ? parts.long : e.day, { size: 40, bold: true, color: pal.acc })] }),
+      new d.Paragraph({ heading: d.HeadingLevel.HEADING_2, alignment: d.AlignmentType.RIGHT, shading, spacing: { before: 0, after: 20 }, children: [dateChild] }),
       ...(parts ? [new d.Paragraph({ alignment: d.AlignmentType.RIGHT, shading, spacing: { after: 20 }, children: [run(parts.weekday, { size: 24 })] })] : []),
       ...(e.period ? [new d.Paragraph({ alignment: d.AlignmentType.RIGHT, shading, spacing: { after: 60 }, children: [run(`${o.periodLabel}: ${e.period}`, { size: 22, color: pal.acc })] })] : []),
     ];
@@ -180,6 +194,7 @@ export async function buildDiaryDocx(entries: readonly DownloadEntry[], o: Diary
     creator: o.author,
     title: `${o.title} — ${o.subtitle}`,
     background: { color: pal.bg },
+    ...embeddedFonts(o.font),
     styles: {
       default: {
         document: {
@@ -190,8 +205,8 @@ export async function buildDiaryDocx(entries: readonly DownloadEntry[], o: Diary
       },
     },
     sections: [
-      ...(coverChildren.length > 0 ? [{ properties: { page: { size: A4, margin: { top: 0, right: 0, bottom: 0, left: 0 } } }, children: coverChildren }] : []),
-      { properties: { page: { size: A4, margin: { top: MARGIN, right: MARGIN, bottom: MARGIN, left: MARGIN } } }, children },
+      { properties: { page: book ? { size: A4, margin: { top: 0, right: 0, bottom: 0, left: 0 } } : PAGE }, children: coverChildren },
+      { properties: { page: { ...PAGE, margin: { ...PAGE.margin, bottom: MARGIN }, pageNumbers: { start: 1 } } }, ...pageFrame(d, `${o.bookTitle ?? o.title} · ${o.subtitle}`, pal.acc, pal.acc), children },
     ],
   });
   return d.Packer.toArrayBuffer(file);

@@ -16,6 +16,7 @@ import {
   type ExportPost,
 } from "@/lib/exportBundle";
 import { dayKey } from "@/lib/datetime";
+import { loadDocxFont } from "@/lib/docxDesign";
 import { DOCX_MIME } from "@/lib/exportDocx"; // শুধু ধ্রুবক — `docx` প্যাকেজ বোতাম চাপলে lazy লোড হয়
 import { Toggle } from "@/components/ui/Toggle";
 import { useSiteTimezone } from "../SiteSettingsProvider";
@@ -67,7 +68,7 @@ export function TextExportPanel() {
     try {
       const { posts, meta, now } = src.current;
       const { buildDocx } = await import("@/lib/exportDocx");
-      const buf = await buildDocx(posts, meta);
+      const buf = await buildDocx(posts, meta, await loadDocxFont());
       const url = URL.createObjectURL(new Blob([buf], { type: DOCX_MIME }));
       setDocxFile({ url, name: exportFileName(now, "docx") });
       setDocx("idle");

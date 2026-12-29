@@ -7,6 +7,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { getPostRepo } from "@/data/postRepo.wire";
 import { bn } from "@/i18n/bn";
 import { dayKey } from "@/lib/datetime";
+import { loadDocxFont } from "@/lib/docxDesign";
 import { fetchRange, fileName, rangeFor, rangeLabel, selectEntries, toEntries, type DownloadEntry, type RangeKind } from "@/lib/diaryExport";
 import { BOOK_COVERS, DEFAULT_BOOK_COVER, type BookCover } from "@/lib/diaryBook";
 import type { DiaryLook, DiaryTheme } from "@/lib/diaryLook";
@@ -69,6 +70,7 @@ export function DiaryDownload({ look, sel, tz, author, onClose }: Props) {
           periodLabel: bn.diary.labelPeriod,
           cover,
           bookTitle: L.coverTitle,
+          font: await loadDocxFont(),
           ...(toc ? { toc: { title: L.tocTitle, note: L.tocNote, entriesLabel: L.book.entries } } : {}),
         });
         const url = URL.createObjectURL(new Blob([buf], { type: DIARY_DOCX_MIME }));
