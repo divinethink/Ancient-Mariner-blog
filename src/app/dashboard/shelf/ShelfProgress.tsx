@@ -5,7 +5,7 @@ import { bn } from "@/i18n/bn";
 import { parseGoal } from "@/lib/books";
 import { bnNum, field, pill, primaryPill } from "./shared";
 
-type Stat = { name: string; total: number; finished: number };
+type Stat = { id?: string; name: string; total: number; finished: number };
 type Props = {
   title: string;
   total: number;
@@ -116,8 +116,8 @@ export function ShelfProgress({ title, total, finished, year, yearFinished, goal
           <p className="mb-1 text-sm font-semibold">{bn.shelf.categoryProgress}</p>
           <ul className="space-y-1">
             {categories.map((c) => (
-              <li key={c.name}>
-                <button type="button" onClick={() => onCategory(c.name)} className="block min-h-11 w-full text-left">
+              <li key={c.id ?? c.name}>
+                <button type="button" onClick={() => onCategory(c.id ?? c.name)} className="block min-h-11 w-full text-left">
                   <span className="mb-1 flex justify-between gap-2 text-sm">
                     <span className="min-w-0 truncate">{c.name}</span>
                     <span className="shrink-0 text-muted">{bnNum(c.finished)}/{bnNum(c.total)}</span>

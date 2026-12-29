@@ -36,6 +36,9 @@ type Sheet = { kind: "detail"; id: string } | { kind: "review"; id: string; undo
 type Mark = "" | "1" | "2" | "3" | "s";
 type Undo = { id: string; text: string; patch: BookPatch };
 
+/** ক্যাটাগরি-না-দেওয়া বইয়ের ফিল্টার-চাবি; আসল কোনো নামের সাথে মেলে না, ডেটায় লেখা হয় না */
+const NO_CATEGORY = "\u0000none";
+
 /** পড়ার তাক: উইশলিস্ট, ক্যাটাগরি, টিক, 'এরপর পড়ব', খোঁজ। নতুন বই সবসময় private */
 export function ShelfView() {
   const tz = useSiteTimezone();
@@ -98,8 +101,12 @@ export function ShelfView() {
   const all = items ?? [];
   const stats = categoryStats(all);
   const known = stats.map((c) => c.name);
-  const activeCategory = known.includes(category) ? category : "";
-  const categoryBooks = activeCategory ? all.filter((b) => b.category === activeCategory) : all;
+  const rest = all.filter((b) => !b.category);
+  const activeCategory = known.includes(category) || (category === NO_CATEGORY && rest.length > 0) ? category : "";
+  const noCategory = activeCategory === NO_CATEGORY;
+  const categoryLabel = noCategory ? bn.shelf.doc.other : activeCategory;
+  const categoryBooks = noCategory ? rest : activeCategory ? all.filter((b) => b.category === activeCategory) : all;
+  const restRow = { id: NO_CATEGORY, name: bn.shelf.doc.other, total: rest.length, finished: countByStatus(rest).finished };
   const hasMarks = all.some((b) => b.priority !== undefined || b.summary);
   const activeMark: Mark = hasMarks ? mark : "";
   const inCategory = activeMark ? categoryBooks.filter((b) => (activeMark === "s" ? b.summary : b.priority === Number(activeMark))) : categoryBooks;
@@ -249,7 +256,7 @@ export function ShelfView() {
 
   const markName = (m: Mark) => (m === "s" ? bn.shelf.summary : "★".repeat(Number(m)));
   const chosen = [
-    ...(activeCategory ? [{ label: activeCategory, clear: () => chooseCategory("") }] : []),
+    ...(activeCategory ? [{ label: categoryLabel, clear: () => chooseCategory("") }] : []),
     ...(activeMark ? [{ label: markName(activeMark), clear: () => setMark("") }] : []),
   ];
   const addTabs = (
@@ -283,14 +290,14 @@ export function ShelfView() {
   return (
     <>
       <ShelfProgress
-        title={activeCategory || bn.shelf.progressLabel}
+        title={categoryLabel || bn.shelf.progressLabel}
         total={inCategory.length}
         finished={counts.finished}
         year={year}
         yearFinished={finishedInYear(all, year)}
         goal={goal}
         onGoal={saveGoal}
-        categories={stats}
+        categories={rest.length > 0 ? [...stats, restRow] : stats}
         onCategory={chooseCategory}
       />
 
@@ -319,7 +326,7 @@ export function ShelfView() {
         </div>
       )}
 
-      {activeCategory && <CategoryTools key={activeCategory} name={activeCategory} count={categoryBooks.length} busy={busy} onChange={renameCategory} />}
+      {activeCategory && !noCategory && <CategoryTools key={activeCategory} name={activeCategory} count={categoryBooks.length} busy={busy} onChange={renameCategory} />}
 
       {items !== undefined && !failed && (
         <div className="mt-3 flex items-center gap-2">
@@ -346,7 +353,7 @@ export function ShelfView() {
         <BookForm
           tabs={addTabs}
           status={status}
-          category={activeCategory}
+          category={noCategory ? "" : activeCategory}
           today={today}
           known={known}
           books={all}
@@ -462,6 +469,7 @@ export function ShelfView() {
               <ul aria-label={bn.shelf.categoriesLabel} className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
                 {catRow("", bn.shelf.allCategories, bnNum(all.length))}
                 {stats.map((c) => catRow(c.name, c.name, `${bnNum(c.finished)}/${bnNum(c.total)}`))}
+                {rest.length > 0 && catRow(NO_CATEGORY, restRow.name, `${bnNum(restRow.finished)}/${bnNum(restRow.total)}`)}
               </ul>
             </div>
           )}
