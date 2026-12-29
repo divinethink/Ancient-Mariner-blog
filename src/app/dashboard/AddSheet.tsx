@@ -36,6 +36,7 @@ import { IDEA_TEXT_MAX } from "@/lib/idea";
 import { useSiteTimezone } from "./SiteSettingsProvider";
 import { useDiaryLook } from "./diary/useDiaryLook";
 import { TemplatePicker } from "./TemplatePicker";
+import { useBackClose } from "@/components/useBackClose";
 
 type Mode = "closed" | "menu" | "notebook" | "idea" | "diary" | "templates";
 type Status = "idle" | "saving" | "failed" | "invalid" | "badDay";
@@ -134,6 +135,8 @@ export function AddProvider({ children }: { children: ReactNode }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  useBackClose(mode === "menu" || mode === "notebook" || mode === "templates", close);
 
   // খোলার পর ফোকাস: আইডিয়া-ফর্মে textarea, নইলে প্রথম বোতাম
   useEffect(() => {

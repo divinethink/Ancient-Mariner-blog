@@ -12,6 +12,7 @@ import { searchQuotes } from "@/lib/quotes";
 import { ConfirmButton } from "../../ConfirmButton";
 import { bnNum, field, pill, primaryPill } from "../shared";
 import { QuoteSheet } from "./QuoteSheet";
+import { useBackClose } from "@/components/useBackClose";
 
 /** উদ্ধৃতি-খাতা (দিনলিপি-ঘ ধাপ ১): সবসময় private; বই ঐচ্ছিক, নাম-কপি রাখা হয় */
 export function QuoteList() {
@@ -22,6 +23,7 @@ export function QuoteList() {
   const [actionErr, setActionErr] = useState(false);
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useState("");
+  useBackClose(menu !== "", () => setMenu(""));
   /** null = শিট বন্ধ; "new" = নতুন; নইলে যেটা সম্পাদনা হচ্ছে */
   const [editing, setEditing] = useState<QuoteWithId | "new" | null>(null);
 

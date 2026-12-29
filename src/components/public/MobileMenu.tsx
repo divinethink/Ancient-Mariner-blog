@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { bn } from "@/i18n/bn";
+import { useBackClose } from "@/components/useBackClose";
 
 /** পাবলিক header-এর মোবাইল ☰ মেনু (<760px): Esc / বাইরে-ট্যাপে বন্ধ, aria-expanded; ≥760px-এ লুকানো */
 export function MobileMenu({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   const id = useId();
   useEffect(() => {
     if (!open) return;

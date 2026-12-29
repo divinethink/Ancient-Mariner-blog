@@ -27,6 +27,7 @@ import type { PostRepo } from "@/data/postRepo";
 import { FindBar } from "./FindBar";
 import { PublishPanel } from "./PublishPanel";
 import { useRemoteSync, type PubInfo } from "./useRemoteSync";
+import { useBackClose } from "@/components/useBackClose";
 
 // Tiptap ভারী — শুধু এই route-এ, client-এ lazy
 const TiptapEditor = dynamic(() => import("./TiptapEditor"), {
@@ -68,6 +69,7 @@ export function EditorSurface({ postId, data, backToSite = null }: { postId: str
   const [moreOpen, setMoreOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
+  useBackClose(moreOpen, () => setMoreOpen(false));
   // উপরের ⋯ মেনু: বাইরে ট্যাপ করলে (নিচের টুলবারসহ) বা Escape চাপলে বন্ধ
   useEffect(() => {
     if (!moreOpen) return;

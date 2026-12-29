@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bn } from "@/i18n/bn";
 import { FONT_IDS, FONT_NAME, type FontId } from "@/lib/fonts";
 import { DEFAULT_READER_SIZE, READER_FONT_KEY, READER_SIZES, READER_SIZE_KEY, type ReaderSize, resolveReaderFont, resolveReaderSize } from "@/lib/reader";
+import { useBackClose } from "@/components/useBackClose";
 
 const t = bn.public;
 const label: Record<ReaderSize, string> = { s: t.sizeSmall, m: t.sizeMedium, l: t.sizeLarge };
@@ -119,6 +120,8 @@ export function CopyLink({ url }: { url: string }) {
 export function ReaderBar({ children }: { children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [zen, setZen] = useState(false);
+  useBackClose(zen, () => setZen(false));
+  useBackClose(open, () => setOpen(false));
   const ref = useRef<HTMLDivElement>(null);
   // জেন মোড: header/footer/সূচি/শেয়ার/মন্তব্য (.zen-hide) লুকিয়ে বিশুদ্ধ পড়া; সংরক্ষণ হয় না; Esc বা ভাসমান ✕-এ বেরোনো
   useEffect(() => {

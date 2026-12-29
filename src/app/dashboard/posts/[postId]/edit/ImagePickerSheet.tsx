@@ -9,6 +9,7 @@ import { UploadError, uploadMedia } from "@/data/mediaUpload.client";
 import { bn } from "@/i18n/bn";
 import { cldUrl, cloudFromUrl } from "@/lib/cloudinary";
 import { IMAGE_MIME } from "@/lib/media";
+import { useBackClose } from "@/components/useBackClose";
 
 type Props = {
   onClose: () => void;
@@ -35,6 +36,9 @@ export function ImagePickerSheet({ onClose, onPick, onPickMany, max = 1, hint }:
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // double-tap-এ দ্বিতীয় আপলোড আটকায় (state-এর আগেই)
+  useBackClose(true, () => {
+    if (!busyRef.current) onClose();
+  });
   const [upErr, setUpErr] = useState("");
 
   // বিদ্যমান আপলোড-পথ (resize ≤২০০০px, EXIF মোছা, SVG নিষিদ্ধ, ≤১০MB, sign route) — public হিসেবে; সফল হলে সরাসরি কার্সারে

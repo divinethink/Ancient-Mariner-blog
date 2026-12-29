@@ -20,6 +20,7 @@ import { TextAlign } from "./textAlign";
 import { FindReplace } from "./findReplace";
 import { ParaFocus } from "./paraFocus";
 import { useKeyboardInset } from "./useKeyboardInset";
+import { useBackClose } from "@/components/useBackClose";
 
 type Props = {
   initialDoc: DocNode;
@@ -221,6 +222,7 @@ function replaceToken(ed: Editor, token: string, m: MediaWithId | null, alt: str
 function Toolbar({ editor, onImage }: { editor: Editor; onImage: () => void }) {
   const inset = useKeyboardInset();
   const [more, setMore] = useState(false);
+  useBackClose(more, () => setMore(false));
   useEffect(() => {
     if (!more) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMore(false);

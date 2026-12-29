@@ -6,12 +6,14 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { bn } from "@/i18n/bn";
 import { FIND_MAX } from "@/lib/findReplace";
 import { readFind, replaceAll, replaceCurrent, setFind, step } from "./findReplace";
+import { useBackClose } from "@/components/useBackClose";
 
 const t = bn.editor.find;
 const box = "min-h-11 w-full rounded-xl border border-line bg-transparent px-3 text-base outline-none";
 const btn = "min-h-11 rounded-full border border-line px-4 text-sm disabled:opacity-40";
 
 export function FindBar({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
+  useBackClose(true, onClose);
   const [q, setQ] = useState("");
   const [rep, setRep] = useState("");
   const [msg, setMsg] = useState("");

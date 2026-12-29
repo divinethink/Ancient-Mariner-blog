@@ -26,6 +26,7 @@ import { CoverPicker } from "./CoverPicker";
 import { GalleryPicker } from "./GalleryPicker";
 import { OrgSection, type OrgOptions } from "./OrgSection";
 import type { PubInfo, SyncEngine } from "./useRemoteSync";
+import { useBackClose } from "@/components/useBackClose";
 
 type Props = {
   /** ≥১২০০px: ডানে docked (modal নয়; backdrop/Esc-বন্ধ নেই) */
@@ -63,6 +64,7 @@ export function PublishPanel(p: Props) {
   const [msg, setMsg] = useState<Msg>(null);
   const [vis, setVis] = useState<PostVisibility>("public");
   const [coverOpen, setCoverOpen] = useState(false);
+  useBackClose(!p.docked, onClose);
   const [dateIn, setDateIn] = useState("");
   const [feat, setFeat] = useState(false);
   const [commentsOn, setCommentsOn] = useState(true);

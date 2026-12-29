@@ -15,12 +15,14 @@ import {
 import { bn } from "@/i18n/bn";
 import { FONT_IDS, FONT_NAME } from "@/lib/fonts";
 import { type Comfort, LINE_RANGE, SIZE_RANGE, type ThemePref, WIDTHS } from "@/lib/comfort";
+import { useBackClose } from "@/components/useBackClose";
 
 const t = bn.editor.comfort;
 const chip = (on: boolean) =>
   `min-h-11 rounded-full border px-4 text-sm ${on ? "border-accent bg-btn-bg text-btn-tx" : "border-line"}`;
 
 export function ComfortPanel({ onClose }: { onClose: () => void }) {
+  useBackClose(true, onClose);
   const [c, setC] = useState<Comfort>(readComfort);
   const [theme, setTheme] = useState(readThemePref);
   const [tw, setTw] = useState(readTypewriter);

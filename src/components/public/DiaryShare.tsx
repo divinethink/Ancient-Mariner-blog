@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { bn } from "@/i18n/bn";
 import { shareLinks } from "@/lib/diaryShare";
+import { useBackClose } from "@/components/useBackClose";
 
 const S = bn.diary.share;
 const opt = "flex min-h-11 flex-col items-center gap-1.5 text-center text-xs";
@@ -13,6 +14,7 @@ const dot = "flex size-13 items-center justify-center rounded-full text-xl font-
 
 export function DiaryShare({ url, title }: { url: string; title: string }) {
   const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   const [native, setNative] = useState(false);
   const [msg, setMsg] = useState("");
   const ref = useRef<HTMLDivElement>(null);

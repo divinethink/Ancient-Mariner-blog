@@ -3,6 +3,7 @@
 // দিনলিপির দুই bottom-sheet-এর (থিম ও ফন্ট · ডাউনলোড) একই কাঠামো: শিরোনাম + ✕ আইকন · স্ক্রলযোগ্য মাঝখান · নিচে স্থায়ী বার।
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
+import { useBackClose } from "@/components/useBackClose";
 
 type Props = {
   title: string;
@@ -17,6 +18,9 @@ type Props = {
 
 export function DiarySheet({ title, closeLabel, onClose, busy = false, footer, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  useBackClose(true, () => {
+    if (!busy) onClose();
+  });
 
   // ফোকাস শুধু খোলার সময় একবার — নইলে পরে re-render-এ লেখার ঘর থেকে সরে যায়
   useEffect(() => {

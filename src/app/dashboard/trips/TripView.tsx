@@ -25,6 +25,7 @@ import { ConfirmButton } from "../ConfirmButton";
 import { useSiteTimezone } from "../SiteSettingsProvider";
 import { DistrictPicker } from "./DistrictPicker";
 import { TripGoal } from "./TripGoal";
+import { useBackClose } from "@/components/useBackClose";
 
 // মানচিত্রের ডেটা আলাদা chunk-এ — বাকি পাতা আগে খোলে
 const DistrictMap = dynamic(() => import("./DistrictMap").then((m) => m.DistrictMap), { ssr: false });
@@ -48,6 +49,7 @@ export function TripView() {
   const [query, setQuery] = useState("");
   const [division, setDivision] = useState<Division | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  useBackClose(menuFor !== null, () => setMenuFor(null));
   const startingRef = useRef(false);
   const [today] = useState(() => dayKey(Date.now(), tz));
 

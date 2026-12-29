@@ -14,6 +14,7 @@ import {
 } from "@/lib/palette";
 import { useAdd } from "./AddSheet";
 import { getPaletteTitles } from "./paletteSource";
+import { useBackClose } from "@/components/useBackClose";
 
 const P = bn.palette;
 const COMMANDS: (PaletteItem & { href?: string })[] = [
@@ -64,6 +65,7 @@ const COMMANDS: (PaletteItem & { href?: string })[] = [
 ];
 
 export default function CommandPalette({ onClose }: { onClose: () => void }) {
+  useBackClose(true, onClose);
   const router = useRouter();
   const { openIdea } = useAdd();
   const [q, setQ] = useState("");

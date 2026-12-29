@@ -12,6 +12,7 @@ import { bn } from "@/i18n/bn";
 import { cldUrl, cloudFromUrl } from "@/lib/cloudinary";
 import { FILE_EXT } from "@/lib/media";
 import { ConfirmButton } from "../ConfirmButton";
+import { useBackClose } from "@/components/useBackClose";
 
 type Filter = "" | "image" | "file";
 type Status = "loading" | "error" | "ready";
@@ -45,6 +46,7 @@ export function MediaManager() {
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null); // খোলা "⋯" মেনু (একসাথে একটা)
+  useBackClose(menu !== null, () => setMenu(null));
   const [copied, setCopied] = useState<string | null>(null);
   const [opened, setOpened] = useState<{ id: string; url: string } | null>(null);
   const galleryRef = useRef<HTMLInputElement>(null);

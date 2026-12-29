@@ -27,6 +27,7 @@ import { useLongPress } from "./useLongPress";
 import { useHomeCards } from "./useHomeCards";
 import { useMinWidth } from "./useMinWidth";
 import { TrashList, type TrashItem } from "./TrashList";
+import { useBackClose } from "@/components/useBackClose";
 
 type Item = {
   id: string;
@@ -132,6 +133,7 @@ function PostMenu({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   const row = "min-h-11 whitespace-nowrap px-4 text-left disabled:opacity-50";
   return (
     <div className={className}>
@@ -436,6 +438,7 @@ export function LibraryHome() {
     setSelecting(false);
     setSelected(new Set());
   };
+  useBackClose(selecting, exitSelect);
   const longPress = useLongPress(startSelect);
 
   /** Bulk ক্রিয়া চালায়: double-tap-এ দ্বিতীয়টা বাদ (busy); শেষে সারাংশ, দরকারে একটাই rebuild, তালিকা নতুন করে পড়া */
