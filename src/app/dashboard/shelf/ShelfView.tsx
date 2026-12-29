@@ -12,6 +12,7 @@ import { dayKey } from "@/lib/datetime";
 import type { BookStatus } from "@/lib/enums";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Icon } from "@/components/icons";
+import { useBackClose } from "@/components/useBackClose";
 import { AddToggle } from "@/components/ui/AddToggle";
 import { Segmented } from "@/components/ui/Segmented";
 import { DiarySheet } from "../diary/DiarySheet";
@@ -23,6 +24,7 @@ import { BookTile } from "./BookTile";
 import { BulkAdd } from "./BulkAdd";
 import { CategoryTools } from "./CategoryTools";
 import { FinishSheet } from "./FinishSheet";
+import { SelectBooks } from "./SelectBooks";
 import { ShelfProgress } from "./ShelfProgress";
 import { STATUS_LABEL, bnNum, field, pill, primaryPill } from "./shared";
 import { useCoverUrls } from "./useCoverUrls";
@@ -60,6 +62,18 @@ export function ShelfView() {
   const [goal, setGoal] = useState<number | undefined>();
   const [filterOpen, setFilterOpen] = useState(false);
   const [today] = useState(() => dayKey(Date.now(), tz));
+  /** null = বাছাই-মোড বন্ধ */
+  const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
+  /** শেষ স্থানান্তর ফিরিয়ে নিতে: বইগুলোর আগের ক্যাটাগরি */
+  const [movedBack, setMovedBack] = useState<{ text: string; from: ReadonlyMap<string, string> } | null>(null);
+  const selecting = selected !== null;
+  useBackClose(selecting, () => setSelected(null));
+
+  useEffect(() => {
+    if (!movedBack) return;
+    const t = setTimeout(() => setMovedBack(null), 10000);
+    return () => clearTimeout(t);
+  }, [movedBack]);
 
   useEffect(() => {
     let dead = false;
@@ -237,6 +251,28 @@ export function ShelfView() {
       return categoryBooks.some((b) => b.visibility === "public");
     });
 
+  /** বই-প্রতি নতুন ক্যাটাগরি বসানো; একই নামের বই এক batch-এ। পাবলিক বই থাকলে true */
+  async function applyCategories(to: ReadonlyMap<string, string>): Promise<boolean> {
+    const groups = new Map<string, string[]>();
+    for (const [id, name] of to) groups.set(name, [...(groups.get(name) ?? []), id]);
+    const repo = await getBookRepo();
+    for (const [name, ids] of groups) {
+      await repo.setCategory(ids, name);
+      setItems((p) => p?.map((b) => (ids.includes(b.id) ? { ...b, category: name } : b)));
+    }
+    return all.some((b) => to.has(b.id) && b.visibility === "public");
+  }
+
+  async function moveSelected(name: string) {
+    const moving = all.filter((b) => selected?.has(b.id) && (b.category ?? "") !== name);
+    if (moving.length === 0) return setSelected(null);
+    const from = new Map(moving.map((b) => [b.id, b.category ?? ""]));
+    setMovedBack(null);
+    if (!(await run(() => applyCategories(new Map(moving.map((b) => [b.id, name])))))) return; // ব্যর্থ হলে বাছাই থাকে
+    setSelected(null);
+    setMovedBack({ text: bn.shelf.moved(bnNum(moving.length), name || bn.shelf.categoryNone), from });
+  }
+
   const chooseCategory = (c: string) => {
     setCategory(c);
     setLimit(PAGE);
@@ -289,6 +325,8 @@ export function ShelfView() {
 
   return (
     <>
+      {!selecting && (
+        <>
       <ShelfProgress
         title={categoryLabel || bn.shelf.progressLabel}
         total={inCategory.length}
@@ -302,6 +340,8 @@ export function ShelfView() {
       />
 
       <StatusCards label={bn.shelf.filterLabel} value={status} options={options} onChange={(s) => { setStatus(s); setQuery(""); setLimit(PAGE); }} />
+        </>
+      )}
 
       <div className="mt-3 flex gap-2">
         <label className="relative min-w-0 flex-1">
@@ -326,13 +366,19 @@ export function ShelfView() {
         </div>
       )}
 
-      {activeCategory && !noCategory && <CategoryTools key={activeCategory} name={activeCategory} count={categoryBooks.length} busy={busy} onChange={renameCategory} />}
+      {!selecting && activeCategory && !noCategory && <CategoryTools key={activeCategory} name={activeCategory} count={categoryBooks.length} busy={busy} onChange={renameCategory} />}
 
-      {items !== undefined && !failed && (
+      {!selecting && items !== undefined && !failed && (
         <div className="mt-3 flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <AddToggle label={bn.shelf.addBook} onClick={() => setForm("one")} />
           </div>
+          {all.length > 0 && (
+            <button type="button" onClick={() => { setSelected(new Set()); setUndo(null); setMovedBack(null); }} className="min-h-11 shrink-0 rounded-full border border-line bg-surface px-4 text-sm font-medium">
+              <span aria-hidden>☑ </span>
+              {bn.shelf.selectShort}
+            </button>
+          )}
           <div role="group" aria-label={bn.shelf.viewLabel} className="inline-flex shrink-0 rounded-full border border-line bg-surface p-1">
             {(["list", "grid"] as const).map((v) => (
               <button
@@ -381,6 +427,20 @@ export function ShelfView() {
       {failed && <p role="alert" className="mt-4 text-accent-text">{bn.shelf.loadFailed}</p>}
       {message && <p role={message.error ? "alert" : "status"} className={`mt-4 ${message.error ? "text-accent-text" : "text-muted"}`}>{message.text}</p>}
 
+      {selected && (
+        <SelectBooks
+          books={sortBooks(searching ? matched : inCategory, sort)}
+          selected={selected}
+          known={known}
+          busy={busy}
+          onSelect={setSelected}
+          onMove={(name) => void moveSelected(name)}
+          onExit={() => setSelected(null)}
+        />
+      )}
+
+      {!selecting && (
+        <>
       {status === "wishlist" && !searching && !activeCategory && !activeMark && queue.length > 0 && (
         <section aria-label={bn.shelf.upNextTitle} className="mt-4 rounded-2xl border border-btn-bg bg-surface p-3">
           <h2 className="mb-1 font-serif text-lg font-bold">⭐ {bn.shelf.upNextTitle}</h2>
@@ -413,6 +473,9 @@ export function ShelfView() {
         <button type="button" onClick={() => setLimit(limit + PAGE)} className={`mt-4 w-full ${pill}`}>
           {bn.shelf.showMore} ({bnNum(sorted.length - limit)})
         </button>
+      )}
+
+        </>
       )}
 
       {sheet?.kind === "detail" && sheetBook && (
@@ -487,6 +550,15 @@ export function ShelfView() {
           onUndo={sheet.undo ? () => { const patch = sheet.undo!; void run(() => write(sheetBook.id, patch)).then((ok) => ok && closeSheet()); } : undefined}
           onClose={closeSheet}
         />
+      )}
+
+      {movedBack && !selecting && (
+        <div role="status" className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 shadow-lg">
+          <span className="min-w-0 flex-1 text-sm">{movedBack.text}</span>
+          <button type="button" disabled={busy} onClick={() => { const m = movedBack; setMovedBack(null); void run(() => applyCategories(m.from)); }} className="min-h-11 shrink-0 font-semibold text-accent-text">
+            {bn.shelf.undo}
+          </button>
+        </div>
       )}
 
       {undo && (

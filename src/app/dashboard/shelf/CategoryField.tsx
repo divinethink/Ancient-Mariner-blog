@@ -30,7 +30,7 @@ export function CategoryField({ value, known, onChange, bare }: Props) {
   );
 }
 
-function CategorySheet({ value, known, onPick, onClose }: { value: string; known: readonly string[]; onPick: (v: string) => void; onClose: () => void }) {
+export function CategorySheet({ value, known, onPick, onClose, allowNone = false }: { value: string; known: readonly string[]; onPick: (v: string) => void; onClose: () => void; allowNone?: boolean }) {
   const [query, setQuery] = useState("");
   const base: readonly string[] = known.length > 0 ? known : BOOK_CATEGORY_PRESETS;
   const all = value && !base.includes(value) ? [value, ...base] : base;
@@ -57,7 +57,7 @@ function CategorySheet({ value, known, onPick, onClose }: { value: string; known
         </button>
       )}
       <ul className="mb-[max(1rem,env(safe-area-inset-bottom))] divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface empty:hidden">
-        {value && !typed && row("none", bn.shelf.categoryNone, "", false)}
+        {(value || allowNone) && !typed && row("none", bn.shelf.categoryNone, "", false)}
         {matched.map((c) => row(`c:${c}`, c, c, c === value))}
       </ul>
     </DiarySheet>
