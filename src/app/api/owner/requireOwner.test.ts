@@ -31,10 +31,13 @@ describe("requireOwner", () => {
   });
   it("cookie নেই / ভুল / tamper / অন্য owner / ভুল secret ⇒ ৪০১", async () => {
     const good = await createSessionToken(SECRET, OWNER);
+    // signature-এর প্রথম অক্ষর বদলানো: শেষের অক্ষর বদলালে কখনো কখনো একই byte থেকে যায় (flaky test)
+    const [head, body, sig = ""] = good.split(".");
+    const tampered = `${head}.${body}.${sig.startsWith("A") ? "B" : "A"}${sig.slice(1)}`;
     const cases = [
       undefined,
       `${SESSION_COOKIE}=abc`,
-      `${SESSION_COOKIE}=${good.slice(0, -2)}xx`,
+      `${SESSION_COOKIE}=${tampered}`,
       `${SESSION_COOKIE}=${await createSessionToken(SECRET, "someoneElse12345")}`,
       `${SESSION_COOKIE}=${await createSessionToken("x".repeat(40), OWNER)}`,
     ];
