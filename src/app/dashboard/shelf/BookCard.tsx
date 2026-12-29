@@ -12,6 +12,7 @@ import { CoverPicker } from "../posts/[postId]/edit/CoverPicker";
 import { BookCover } from "./BookCover";
 import { CategoryField } from "./CategoryField";
 import { MarkFields } from "./MarkFields";
+import { ReviewCard } from "./ReviewCard";
 import { Stars } from "./Stars";
 import { STATUS_LABEL, field, pill, primaryPill } from "./shared";
 
@@ -68,7 +69,7 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
           <span className="min-w-0 flex-1">
             <span className="block break-words font-serif text-lg font-bold leading-snug">{b.title}</span>
             {b.author && <span className="block break-words text-sm text-muted">{b.author}</span>}
-            {done && b.rating && <Stars value={b.rating} className="block text-sm" />}
+            {done && !open && b.rating && <Stars value={b.rating} className="block text-sm" />}
             <span className="mt-1 flex flex-wrap gap-1">
               {b.priority && (
                 <span className={`${chip} text-accent-text`} aria-label={`${bn.shelf.priorityLabel}: ${b.priority.toLocaleString("bn-BD")}`} role="img">
@@ -94,9 +95,6 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
             {done && b.endDay && ` · ${bn.shelf.ended(dayText(b.endDay))}`}
           </p>
           {b.note && !editing && <ClampText text={b.note} more={bn.ideas.more} less={bn.ideas.less} className="font-serif text-base" />}
-          {done && b.review && !editing && (
-            <blockquote className="whitespace-pre-line rounded-r-xl border-l-4 border-accent bg-[color-mix(in_srgb,var(--accent)_8%,var(--surface))] p-3 font-serif text-base">{b.review}</blockquote>
-          )}
           {b.status === "paused" && <p className="text-xs text-muted">{bn.shelf.pausedNote}</p>}
 
           {editing ? (
@@ -104,7 +102,7 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
           ) : (
             <div className="space-y-2.5">
               {done ? (
-                <button type="button" disabled={busy} onClick={onReview} className={mainBtn}>★ {bn.shelf.reviewTitle}</button>
+                <ReviewCard rating={b.rating ?? 0} review={b.review} busy={busy} onRate={(rating) => void onSave({ rating })} onWrite={onReview} />
               ) : b.status === "reading" ? (
                 <button type="button" disabled={busy} onClick={() => onStatus("finished")} className={mainBtn}>
                   <Icon name="check" size={18} strokeWidth={2.6} />

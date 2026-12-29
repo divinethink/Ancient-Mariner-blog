@@ -1698,6 +1698,8 @@ export const bn = {
     reviewLabel: "ছোট মন্তব্য (ঐচ্ছিক)",
     reviewPlaceholder: "যে কথাটা মনে থেকে গেল…",
     reviewLater: "পরে লিখব",
+    yourRating: "আপনার রেটিং",
+    reviewWrite: "মন্তব্য লিখুন…",
     yes: "হ্যাঁ",
     ownedShort: "সংগ্রহে আছে",
     publicShort: "পাবলিক করুন",
