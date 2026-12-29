@@ -84,6 +84,12 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
     await batch.commit();
   }
 
+  async function markReadBefore(ids: readonly string[]): Promise<void> {
+    const batch = writeBatch(db);
+    for (const id of ids) batch.update(ref(id), { status: "finished", endDay: deleteField(), upNext: deleteField(), updatedAt: serverTimestamp() });
+    await batch.commit();
+  }
+
   async function list(): Promise<BookWithId[]> {
     // single-field order (auto index): composite লাগে না; অবস্থা-ছাঁকা client-এ
     const q = query(collection(db, "books"), orderBy("updatedAt", "desc"), limit(BOOK_LIST_MAX));
@@ -135,5 +141,5 @@ export function createBookRepoClient(db: Firestore, ownerUid: string): BookRepo 
     await deleteDoc(ref(id));
   }
 
-  return { list, create, createMany, setCategory, setMarks, update, delete: del };
+  return { list, create, createMany, setCategory, setMarks, markReadBefore, update, delete: del };
 }

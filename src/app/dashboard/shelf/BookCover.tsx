@@ -21,10 +21,9 @@ export function BookCover({ book, src, large }: { book: BookWithId; src?: string
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
       ) : large ? (
-        <span className="flex h-full w-full flex-col items-center justify-between px-2.5 py-3 text-center">
-          <span className="h-px w-8 bg-white/50" />
-          <span className="line-clamp-4 break-words font-serif text-sm font-bold leading-snug">{book.title}</span>
-          <span className="line-clamp-2 break-words text-[11px] leading-tight text-white/80">{book.author || "◆"}</span>
+        <span className="flex h-full w-full flex-col items-center justify-between px-2.5 pb-3 pt-11 text-center">
+          <span className="line-clamp-3 break-words font-serif text-sm font-bold leading-snug">{book.title}</span>
+          <span className="line-clamp-1 break-words text-[11px] leading-tight text-white/80">{book.author || "◆"}</span>
         </span>
       ) : (
         <span className="font-serif text-xl font-bold">{initial(book.title)}</span>

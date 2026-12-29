@@ -35,7 +35,7 @@ export function ShelfProgress({ title, total, finished, year, yearFinished, goal
   const [text, setText] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [showCats, setShowCats] = useState(false);
+  const [open, setOpen] = useState(false);
   const percent = percentOf(finished, total);
 
   async function save() {
@@ -54,19 +54,29 @@ export function ShelfProgress({ title, total, finished, year, yearFinished, goal
 
   return (
     <section aria-label={bn.shelf.progressLabel} className="mb-4 overflow-hidden rounded-3xl border border-line bg-[linear-gradient(140deg,color-mix(in_srgb,var(--accent)_20%,var(--surface)),var(--surface)_70%)] shadow-[0_10px_30px_-18px_rgba(0,0,0,.45)]">
-      <div className="p-5">
-        <div className="flex items-end justify-between gap-3">
+      <div className="px-4 pb-1 pt-4">
+        <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 text-sm">
-            <span className="block truncate font-serif text-xl font-bold">{title}</span>
+            <span className="block truncate font-serif text-lg font-bold">{title}</span>
             <span className="text-muted">{bn.shelf.progress(bnNum(finished), bnNum(total))}</span>
           </p>
-          <p className="font-serif text-5xl font-bold leading-none text-accent-text">{bnNum(percent)}<span className="text-2xl">%</span></p>
+          <p className="font-serif text-3xl font-bold leading-none text-accent-text">{bnNum(percent)}<span className="text-lg">%</span></p>
         </div>
-        <div className="mt-3">
+        <div className="mt-2">
           <Bar label={bn.shelf.progressLabel} percent={percent} />
         </div>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm">
+          <span className="min-w-0 truncate text-muted">
+            🎯 {goal ? `${bn.shelf.goalTitle(bnNum(year))}: ${bn.shelf.goalCount(bnNum(yearFinished), bnNum(goal))}` : bn.shelf.yearCount(bnNum(yearFinished), bnNum(year))}
+          </span>
+          <span className="shrink-0 font-semibold text-accent-text">
+            {bn.shelf.details} <span aria-hidden className={`inline-block transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}>▾</span>
+          </span>
+        </button>
       </div>
 
+      {open && (
+        <>
       <div className="border-t border-line px-5 py-3">
         {editing ? (
           <div className="space-y-2">
@@ -102,27 +112,24 @@ export function ShelfProgress({ title, total, finished, year, yearFinished, goal
       </div>
 
       {categories.length > 0 && (
-        <div className="border-t border-line">
-          <button type="button" aria-expanded={showCats} onClick={() => setShowCats(!showCats)} className="flex min-h-12 w-full items-center justify-between px-5 text-sm font-semibold">
-            {bn.shelf.categoryProgress}
-            <span aria-hidden className={`text-muted transition-transform motion-reduce:transition-none ${showCats ? "rotate-180" : ""}`}>▾</span>
-          </button>
-          {showCats && (
-            <ul className="space-y-1 px-5 pb-4">
-              {categories.map((c) => (
-                <li key={c.name}>
-                  <button type="button" onClick={() => onCategory(c.name)} className="block min-h-11 w-full text-left">
-                    <span className="mb-1 flex justify-between gap-2 text-sm">
-                      <span className="min-w-0 truncate">{c.name}</span>
-                      <span className="shrink-0 text-muted">{bnNum(c.finished)}/{bnNum(c.total)}</span>
-                    </span>
-                    <Bar label={c.name} percent={percentOf(c.finished, c.total)} thin />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="border-t border-line px-5 pb-4 pt-3">
+          <p className="mb-1 text-sm font-semibold">{bn.shelf.categoryProgress}</p>
+          <ul className="space-y-1">
+            {categories.map((c) => (
+              <li key={c.name}>
+                <button type="button" onClick={() => onCategory(c.name)} className="block min-h-11 w-full text-left">
+                  <span className="mb-1 flex justify-between gap-2 text-sm">
+                    <span className="min-w-0 truncate">{c.name}</span>
+                    <span className="shrink-0 text-muted">{bnNum(c.finished)}/{bnNum(c.total)}</span>
+                  </span>
+                  <Bar label={c.name} percent={percentOf(c.finished, c.total)} thin />
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
+      )}
+        </>
       )}
     </section>
   );

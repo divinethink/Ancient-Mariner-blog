@@ -32,6 +32,8 @@ type Props = {
   showStatus: boolean;
   onTick: () => void;
   onStatus: (s: BookStatus) => void;
+  /** তারিখ ছাড়া 'শেষ' */
+  onReadBefore: () => void;
   onToggleQueue: () => void;
   /** সফল হলে true */
   onSave: (patch: BookPatch) => Promise<boolean>;
@@ -40,13 +42,13 @@ type Props = {
   onReview: () => void;
   /** মলাট-ছবির ঠিকানা */
   src?: string | undefined;
-  /** বিস্তারিত-শিটে: শুরু থেকেই খোলা */
-  defaultOpen?: boolean;
+  /** বিস্তারিত-শিটে: সবসময় খোলা, বাড়তি বর্ডার ছাড়া */
+  inSheet?: boolean;
 };
 
 /** সংক্ষিপ্ত সারি (টিক · মলাট-অক্ষর · নাম); ট্যাপে খুলে বাকি কাজ */
-export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, onToggleQueue, onSave, onDelete, onReview, src, defaultOpen = false }: Props) {
-  const [open, setOpen] = useState(defaultOpen);
+export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, onReadBefore, onToggleQueue, onSave, onDelete, onReview, src, inSheet = false }: Props) {
+  const [open, setOpen] = useState(inSheet);
   const [editing, setEditing] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const done = b.status === "finished";
@@ -54,14 +56,14 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
   const chip = "rounded-full border border-line px-2 py-0.5 text-xs text-muted";
 
   return (
-    <li className={`rounded-2xl border bg-surface shadow-sm transition-colors ${open ? "border-btn-bg" : "border-line"}`}>
-      <div className="flex items-center gap-1 py-2 pl-1 pr-3">
+    <li className={inSheet ? "" : `rounded-2xl border bg-surface shadow-sm transition-colors ${open ? "border-btn-bg" : "border-line"}`}>
+      <div className={`flex items-center gap-1 py-2 ${inSheet ? "" : "pl-1 pr-3"}`}>
         <button type="button" aria-pressed={done} aria-label={done ? bn.shelf.untick(b.title) : bn.shelf.tick(b.title)} disabled={busy} onClick={onTick} className="flex size-12 shrink-0 items-center justify-center disabled:opacity-50">
           <span aria-hidden className={`flex size-7 items-center justify-center rounded-full border-2 ${done ? "border-btn-bg bg-btn-bg text-btn-tx" : "border-muted text-transparent"}`}>
             <Icon name="check" size={16} strokeWidth={3} />
           </span>
         </button>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <button type="button" aria-expanded={open} disabled={inSheet} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <BookCover book={b} src={src} />
           <span className="min-w-0 flex-1">
             <span className="block break-words font-serif text-lg font-bold leading-snug">{b.title}</span>
@@ -80,12 +82,12 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
               {isPub && <span className={chip}>{bn.shelf.visibilityPublic}</span>}
             </span>
           </span>
-          <Icon name="chevron" size={18} className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} />
+          {!inSheet && <Icon name="chevron" size={18} className={`shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`} />}
         </button>
       </div>
 
       {open && (
-        <div className="space-y-3 border-t border-line p-3">
+        <div className={`space-y-3 border-t border-line ${inSheet ? "pt-3" : "p-3"}`}>
           <p className="text-xs text-muted">
             {isPub ? bn.shelf.visibilityPublic : bn.shelf.visibilityPrivate}
             {b.startDay && ` · ${bn.shelf.started(dayText(b.startDay))}`}
@@ -119,6 +121,8 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
                 {done && <button type="button" disabled={busy} onClick={() => onStatus("reading")} className={softBtn}>{bn.shelf.backToReading}</button>}
                 {b.status === "reading" && <button type="button" disabled={busy} onClick={() => onStatus("paused")} className={softBtn}>⏸ {bn.shelf.pause}</button>}
                 {b.status !== "wishlist" && <button type="button" disabled={busy} onClick={() => onStatus("wishlist")} className={softBtn}>{bn.shelf.moveToWishlist}</button>}
+                {b.status === "wishlist" && <button type="button" disabled={busy} onClick={onReadBefore} className={softBtn}>{bn.shelf.readBefore}</button>}
+                {done && b.endDay && <button type="button" disabled={busy} onClick={onReadBefore} className={softBtn}>{bn.shelf.clearEndDay}</button>}
                 {b.status === "wishlist" && (
                   <button type="button" disabled={busy} onClick={onToggleQueue} className={softBtn}>
                     {b.upNext === undefined ? bn.shelf.upNextAdd : bn.shelf.upNextRemove}

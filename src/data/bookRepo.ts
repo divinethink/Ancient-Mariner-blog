@@ -106,6 +106,8 @@ export interface BookRepo {
   setCategory(ids: readonly string[], category: string): Promise<void>;
   /** বিদ্যমান বইয়ে তারকা/সামারি একসাথে বসানো */
   setMarks(rows: readonly BookMarks[]): Promise<void>;
+  /** বিদ্যমান বই একসাথে 'আগে পড়েছি' করা: অবস্থা শেষ, শেষের তারিখ ও সারি-ক্রম মোছা (এক batch) */
+  markReadBefore(ids: readonly string[]): Promise<void>;
   /** idempotent (একই মান দ্বিতীয়বার দিলে ফল একই) */
   update(id: string, patch: BookPatch): Promise<BookWithId>;
   /** না থাকলেও সফল */

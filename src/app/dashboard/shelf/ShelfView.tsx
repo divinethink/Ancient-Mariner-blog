@@ -11,6 +11,7 @@ import { UP_NEXT_MAX, categoryStats, countByStatus, finishedInYear, matchesBook,
 import { dayKey } from "@/lib/datetime";
 import type { BookStatus } from "@/lib/enums";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Icon } from "@/components/icons";
 import { AddToggle } from "@/components/ui/AddToggle";
 import { Segmented } from "@/components/ui/Segmented";
 import { DiarySheet } from "../diary/DiarySheet";
@@ -23,7 +24,7 @@ import { BulkAdd } from "./BulkAdd";
 import { CategoryTools } from "./CategoryTools";
 import { FinishSheet } from "./FinishSheet";
 import { ShelfProgress } from "./ShelfProgress";
-import { bnNum, field, pill } from "./shared";
+import { STATUS_LABEL, bnNum, field, pill, primaryPill } from "./shared";
 import { useCoverUrls } from "./useCoverUrls";
 
 const PAGE = 30;
@@ -54,6 +55,7 @@ export function ShelfView() {
   const [view, setView] = useState<View>("list");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [goal, setGoal] = useState<number | undefined>();
+  const [filterOpen, setFilterOpen] = useState(false);
   const [today] = useState(() => dayKey(Date.now(), tz));
 
   useEffect(() => {
@@ -168,6 +170,14 @@ export function ShelfView() {
 
   const changeStatus = (b: BookWithId, s: BookStatus) => (s === "finished" ? void finish(b) : void save(b)(statusPatch(b, s)));
 
+  /** আগে পড়া বই: 'শেষ', কিন্তু কোনো তারিখ নয় (বছরের হিসাবে ধরে না) */
+  async function readBefore(b: BookWithId) {
+    const back: BookPatch = { status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null };
+    if (!(await save(b)({ status: "finished", endDay: null, upNext: null }))) return;
+    setSheet(null);
+    setUndo({ id: b.id, text: bn.shelf.markedReadBefore(b.title), patch: back });
+  }
+
   async function tick(b: BookWithId) {
     if (b.status !== "finished") return finish(b);
     const ok = await save(b)({ status: "wishlist", endDay: null });
@@ -236,17 +246,32 @@ export function ShelfView() {
     </button>
   );
 
+  const markName = (m: Mark) => (m === "s" ? bn.shelf.summary : "★".repeat(Number(m)));
+  const chosen = [
+    ...(activeCategory ? [{ label: activeCategory, clear: () => chooseCategory("") }] : []),
+    ...(activeMark ? [{ label: markName(activeMark), clear: () => setMark("") }] : []),
+  ];
+  const addTabs = (
+    <Segmented
+      label={bn.shelf.addMode}
+      value={form === "bulk" ? "bulk" : "one"}
+      options={[{ value: "one", label: bn.shelf.addOne }, { value: "bulk", label: bn.shelf.addMany }]}
+      onChange={setForm}
+    />
+  );
+
   const card = (b: BookWithId, inSheet = false) => (
     <BookCard
       key={b.id}
       book={b}
       src={coverOf(b)}
-      defaultOpen={inSheet}
+      inSheet={inSheet}
       busy={busy}
       known={known}
       showStatus={searching || inSheet}
       onTick={() => void tick(b)}
       onStatus={(s) => changeStatus(b, s)}
+      onReadBefore={() => void readBefore(b)}
       onToggleQueue={() => toggleQueue(b)}
       onSave={save(b)}
       onDelete={() => remove(b)}
@@ -275,71 +300,75 @@ export function ShelfView() {
           <span className="sr-only">{bn.shelf.searchLabel}</span>
           <input type="search" value={query} placeholder={bn.shelf.searchPlaceholder} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} className={field} />
         </label>
-        <select aria-label={bn.shelf.sortLabel} value={sort} onChange={(e) => setSort(e.target.value as BookSort)} className="min-h-11 rounded-xl border border-line bg-surface px-2 text-sm">
-          <option value="priority">{bn.shelf.sortPriority}</option>
-          <option value="recent">{bn.shelf.sortRecent}</option>
-          <option value="title">{bn.shelf.sortTitle}</option>
-          <option value="author">{bn.shelf.sortAuthor}</option>
-        </select>
+        <button type="button" aria-haspopup="dialog" onClick={() => setFilterOpen(true)} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-medium ${chosen.length > 0 ? "border-btn-bg bg-btn-bg text-btn-tx" : "border-line bg-surface"}`}>
+          <Icon name="filter" size={18} />
+          {bn.shelf.filter}
+          {chosen.length > 0 && <span>{bnNum(chosen.length)}</span>}
+        </button>
       </div>
 
-      {stats.length > 0 && (
-        <div role="group" aria-label={bn.shelf.categoriesLabel} className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-          {catChip("", bn.shelf.allCategories)}
-          {stats.map((c) => catChip(c.name, `${c.name} ${bnNum(c.finished)}/${bnNum(c.total)}`))}
-        </div>
-      )}
-
-      {hasMarks && (
-        <div className="mt-3">
-          <Segmented
-            label={bn.shelf.markFilterLabel}
-            compact
-            value={activeMark}
-            options={[
-              { value: "", label: bn.shelf.allCategories },
-              { value: "3", label: "★★★" },
-              { value: "2", label: "★★" },
-              { value: "1", label: "★" },
-              { value: "s", label: bn.shelf.summary },
-            ]}
-            onChange={(v) => { setMark(v); setLimit(PAGE); }}
-          />
+      {chosen.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {chosen.map((c) => (
+            <button key={c.label} type="button" aria-label={bn.shelf.filterRemove(c.label)} onClick={c.clear} className="flex min-h-11 items-center gap-2 rounded-full border border-btn-bg bg-surface px-4 text-sm">
+              {c.label}
+              <Icon name="close" size={14} />
+            </button>
+          ))}
         </div>
       )}
 
       {activeCategory && <CategoryTools key={activeCategory} name={activeCategory} count={categoryBooks.length} busy={busy} onChange={renameCategory} />}
 
-      <div className="mt-4">
-        {form === "one" && (
-          <BookForm
-            status={status}
-            category={activeCategory}
-            today={today}
-            known={known}
-            books={all}
-            onCancel={() => setForm("none")}
-            onAdded={(b) => { setItems((p) => [b, ...(p ?? []).filter((x) => x.id !== b.id)]); setForm("none"); }}
-          />
-        )}
-        {form === "bulk" && (
-          <BulkAdd
-            books={all}
-            onCancel={() => setForm("none")}
-            onAdded={(n, marked) => {
-              setForm("none"); setStatus("wishlist"); setCategory(""); setMark(""); setVersion((v) => v + 1);
-              setMessage({ error: false, text: [n > 0 && bn.shelf.bulkDone(bnNum(n)), marked > 0 && bn.shelf.bulkMarked(bnNum(marked))].filter(Boolean).join(" ") });
-              if (marked > 0 && all.some((b) => b.visibility === "public")) void triggerSiteRebuild();
-            }}
-          />
-        )}
-        {form === "none" && items !== undefined && !failed && (
-          <div className="space-y-2">
-            <AddToggle label={bn.shelf.addTitle} onClick={() => setForm("one")} />
-            <button type="button" onClick={() => setForm("bulk")} className={pill}>🗂️ {bn.shelf.bulkTitle}</button>
+      {items !== undefined && !failed && (
+        <div className="mt-3 flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <AddToggle label={bn.shelf.addBook} onClick={() => setForm("one")} />
           </div>
-        )}
-      </div>
+          <div role="group" aria-label={bn.shelf.viewLabel} className="inline-flex shrink-0 rounded-full border border-line bg-surface p-1">
+            {(["list", "grid"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                aria-label={v === "list" ? bn.shelf.viewList : bn.shelf.viewGrid}
+                onClick={() => { setView(v); prefs.set(VIEW_KEY, v); }}
+                className={`size-11 rounded-full text-base ${view === v ? "bg-btn-bg text-btn-tx" : "text-muted"}`}
+              >
+                <span aria-hidden>{v === "list" ? "☰" : "▦"}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {form === "one" && (
+        <BookForm
+          tabs={addTabs}
+          status={status}
+          category={activeCategory}
+          today={today}
+          known={known}
+          books={all}
+          onCancel={() => setForm("none")}
+          onAdded={(b) => {
+            setItems((p) => [b, ...(p ?? []).filter((x) => x.id !== b.id)]);
+            setForm("none");
+            setMessage({ error: false, text: bn.shelf.added(b.title, STATUS_LABEL[b.status]) });
+          }}
+        />
+      )}
+      {form === "bulk" && (
+        <BulkAdd
+          tabs={addTabs}
+          books={all}
+          onCancel={() => setForm("none")}
+          onAdded={(n, marked, moved) => {
+            setForm("none"); setCategory(""); setMark(""); setVersion((v) => v + 1);
+            setMessage({ error: false, text: [n > 0 && bn.shelf.bulkDone(bnNum(n)), moved > 0 && bn.shelf.bulkMoved(bnNum(moved)), marked > 0 && bn.shelf.bulkMarked(bnNum(marked))].filter(Boolean).join(" ") });
+            if ((marked > 0 || moved > 0) && all.some((b) => b.visibility === "public")) void triggerSiteRebuild();
+          }}
+        />
+      )}
 
       {failed && <p role="alert" className="mt-4 text-accent-text">{bn.shelf.loadFailed}</p>}
       {message && <p role={message.error ? "alert" : "status"} className={`mt-4 ${message.error ? "text-accent-text" : "text-muted"}`}>{message.text}</p>}
@@ -362,25 +391,6 @@ export function ShelfView() {
         </section>
       )}
 
-      {sorted.length > 0 && (
-        <div className="mt-4 flex justify-end">
-          <div role="group" aria-label={bn.shelf.viewLabel} className="inline-flex rounded-full border border-line bg-surface p-1">
-            {(["list", "grid"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => { setView(v); prefs.set(VIEW_KEY, v); }}
-                className={`min-h-11 rounded-full px-4 text-sm font-medium ${view === v ? "bg-btn-bg text-btn-tx" : "text-muted"}`}
-              >
-                <span aria-hidden>{v === "list" ? "☰ " : "▦ "}</span>
-                {v === "list" ? bn.shelf.viewList : bn.shelf.viewGrid}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {items !== undefined && sorted.length === 0 && !failed && <EmptyState icon="library" text={searching ? bn.shelf.noMatch : bn.shelf.empty} />}
       {view === "grid" ? (
         <ul className="mt-4 grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4">
@@ -398,9 +408,62 @@ export function ShelfView() {
       )}
 
       {sheet?.kind === "detail" && sheetBook && (
-        <DiarySheet title={sheetBook.title} closeLabel={bn.shelf.close} onClose={closeSheet} busy={busy}>
+        <DiarySheet title={bn.shelf.detailTitle} closeLabel={bn.shelf.close} onClose={closeSheet} busy={busy}>
           {message && <p role={message.error ? "alert" : "status"} className={`text-sm ${message.error ? "text-accent-text" : "text-muted"}`}>{message.text}</p>}
           <ul className="pb-[max(1rem,env(safe-area-inset-bottom))]">{card(sheetBook, true)}</ul>
+        </DiarySheet>
+      )}
+
+      {filterOpen && (
+        <DiarySheet
+          title={bn.shelf.filter}
+          closeLabel={bn.shelf.close}
+          onClose={() => setFilterOpen(false)}
+          footer={
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setFilterOpen(false)} className={`${primaryPill} flex-1`}>{bn.shelf.filterDone}</button>
+              {chosen.length > 0 && (
+                <button type="button" onClick={() => { chooseCategory(""); setMark(""); }} className={pill}>{bn.shelf.filterClear}</button>
+              )}
+            </div>
+          }
+        >
+          {stats.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">{bn.shelf.categoriesLabel}</p>
+              <div role="group" aria-label={bn.shelf.categoriesLabel} className="flex flex-wrap gap-2">
+                {catChip("", bn.shelf.allCategories)}
+                {stats.map((c) => catChip(c.name, `${c.name} ${bnNum(c.finished)}/${bnNum(c.total)}`))}
+              </div>
+            </div>
+          )}
+          {hasMarks && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">{bn.shelf.markFilterLabel}</p>
+              <Segmented
+                label={bn.shelf.markFilterLabel}
+                compact
+                value={activeMark}
+                options={[
+                  { value: "", label: bn.shelf.allCategories },
+                  { value: "3", label: "★★★" },
+                  { value: "2", label: "★★" },
+                  { value: "1", label: "★" },
+                  { value: "s", label: bn.shelf.summary },
+                ]}
+                onChange={(v) => { setMark(v); setLimit(PAGE); }}
+              />
+            </div>
+          )}
+          <label className="block space-y-2 pb-2 text-sm font-semibold">
+            {bn.shelf.sortLabel}
+            <select value={sort} onChange={(e) => setSort(e.target.value as BookSort)} className={`${field} font-normal`}>
+              <option value="priority">{bn.shelf.sortPriority}</option>
+              <option value="recent">{bn.shelf.sortRecent}</option>
+              <option value="title">{bn.shelf.sortTitle}</option>
+              <option value="author">{bn.shelf.sortAuthor}</option>
+            </select>
+          </label>
         </DiarySheet>
       )}
 
