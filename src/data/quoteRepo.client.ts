@@ -1,5 +1,5 @@
 // পথ ক (owner-CSR): `quotes` owner-only rules। শুধু dashboard থেকে dynamic import।
-import { collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, type Firestore } from "firebase/firestore";
 import {
   QUOTE_SCHEMA_VERSION,
   QuoteNotFoundError,
@@ -9,6 +9,7 @@ import {
   type CreateQuoteInput,
   type QuoteRepo,
   type QuoteWithId,
+  type UpdateQuoteInput,
 } from "@/data/quoteRepo";
 import { QUOTE_LIST_MAX } from "@/lib/books";
 import { newId } from "@/lib/id";
@@ -54,9 +55,20 @@ export function createQuoteRepoClient(db: Firestore, ownerUid: string): QuoteRep
     return v;
   }
 
+  async function update(id: string, input: UpdateQuoteInput): Promise<void> {
+    const page = QuotePageSchema.parse(input.page);
+    await updateDoc(ref(id), {
+      text: QuoteTextSchema.parse(input.text),
+      bookId: input.bookId || deleteField(),
+      bookTitle: input.bookTitle || deleteField(),
+      page: page || deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
   async function del(id: string): Promise<void> {
     await deleteDoc(ref(id));
   }
 
-  return { list, create, delete: del };
+  return { list, create, update, delete: del };
 }

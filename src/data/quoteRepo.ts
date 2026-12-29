@@ -36,6 +36,14 @@ export type CreateQuoteInput = {
   page?: string;
 };
 
+/** সম্পাদনা: খালি string = ঘরটা মুছে যাবে */
+export type UpdateQuoteInput = {
+  text: string;
+  bookId: string;
+  bookTitle: string;
+  page: string;
+};
+
 export class QuoteNotFoundError extends Error {
   constructor(public readonly id: string) {
     super(`উদ্ধৃতি পাওয়া যায়নি: ${id}`);
@@ -48,6 +56,8 @@ export interface QuoteRepo {
   /** নতুন আগে; সর্বোচ্চ ২০০ */
   list(): Promise<QuoteWithId[]>;
   create(input: CreateQuoteInput): Promise<QuoteWithId>;
+  /** না থাকলে ব্যর্থ (নতুন doc বানায় না) */
+  update(id: string, input: UpdateQuoteInput): Promise<void>;
   /** না থাকলেও সফল */
   delete(id: string): Promise<void>;
 }

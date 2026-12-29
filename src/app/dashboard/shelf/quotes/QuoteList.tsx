@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Icon } from "@/components/icons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { BookWithId } from "@/data/bookRepo";
 import { getBookRepo } from "@/data/bookRepo.wire";
 import type { QuoteWithId } from "@/data/quoteRepo";
 import { getQuoteRepo } from "@/data/quoteRepo.wire";
 import { bn } from "@/i18n/bn";
-import { QUOTE_MAX, QUOTE_PAGE_MAX } from "@/lib/books";
-import { newId } from "@/lib/id";
+import { searchQuotes } from "@/lib/quotes";
 import { ConfirmButton } from "../../ConfirmButton";
-
-const field = "w-full rounded-xl border border-line bg-surface p-3 text-base";
+import { bnNum, field, pill, primaryPill } from "../shared";
+import { QuoteSheet } from "./QuoteSheet";
 
 /** উদ্ধৃতি-খাতা (দিনলিপি-ঘ ধাপ ১): সবসময় private; বই ঐচ্ছিক, নাম-কপি রাখা হয় */
 export function QuoteList() {
@@ -19,6 +20,10 @@ export function QuoteList() {
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   const [actionErr, setActionErr] = useState(false);
+  const [query, setQuery] = useState("");
+  const [menu, setMenu] = useState("");
+  /** null = শিট বন্ধ; "new" = নতুন; নইলে যেটা সম্পাদনা হচ্ছে */
+  const [editing, setEditing] = useState<QuoteWithId | "new" | null>(null);
 
   useEffect(() => {
     let dead = false;
@@ -62,97 +67,85 @@ export function QuoteList() {
     }
   }
 
+  const all = items ?? [];
+  const shown = searchQuotes(all, books, query);
+
   return (
     <>
-      <QuoteForm books={books} onAdded={() => setVersion((v) => v + 1)} />
+      <div className="flex items-baseline justify-between gap-3">
+        <h1 className="font-serif text-3xl font-bold">{bn.shelf.quotesTitle}</h1>
+        {all.length > 0 && <span className="shrink-0 text-sm text-muted">{bn.shelf.quoteCount(bnNum(all.length))}</span>}
+      </div>
+      <p className="mt-1 text-sm text-muted">{bn.shelf.quotesIntro}</p>
+
+      {all.length > 0 && (
+        <div className="relative mt-4">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted">
+            <Icon name="search" size={18} />
+          </span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={bn.shelf.quoteSearch} placeholder={bn.shelf.quoteSearch} className={`${field} rounded-full! pl-11!`} />
+        </div>
+      )}
+
       {failed && <p role="alert" className="mt-4 text-accent-text">{bn.shelf.loadFailed}</p>}
       {actionErr && <p role="alert" className="mt-4 text-accent-text">{bn.shelf.actionFailed}</p>}
-      {items !== undefined && items.length === 0 && !failed && <p className="mt-6 text-muted">{bn.shelf.quotesEmpty}</p>}
-      <ul className="mt-6 space-y-3">
-        {(items ?? []).map((q) => (
-          <li key={q.id} className="rounded-2xl border border-line bg-surface p-4">
-            <p className="whitespace-pre-line font-serif text-base">“{q.text}”</p>
-            {(q.bookTitle || q.page) && (
-              <p className="mt-1 text-sm text-muted">
-                {q.bookTitle && `— ${q.bookTitle}`}
-                {q.bookTitle && q.page && " · "}
-                {q.page && bn.shelf.quotePage(q.page)}
+      {items !== undefined && all.length === 0 && !failed && (
+        <div className="mt-4">
+          <EmptyState icon="edit" text={bn.shelf.quotesEmpty} />
+        </div>
+      )}
+      {all.length > 0 && shown.length === 0 && <p className="mt-6 text-center text-muted">{bn.shelf.quoteSearchNone}</p>}
+
+      <ul className="mt-4 space-y-3">
+        {shown.map((q) => (
+          <li key={q.id} className="rounded-2xl border border-line bg-surface p-4 pb-2">
+            <p className="whitespace-pre-line break-words font-serif text-lg leading-relaxed">“{q.text}”</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p className="min-w-0 text-sm text-muted">
+                {[q.bookTitle, q.page && bn.shelf.quotePage(q.page)].filter(Boolean).join(" · ")}
               </p>
+              <button
+                type="button"
+                aria-label={bn.shelf.quoteMore}
+                aria-expanded={menu === q.id}
+                onClick={() => setMenu((m) => (m === q.id ? "" : q.id))}
+                className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted"
+              >
+                <Icon name="more" size={20} />
+              </button>
+            </div>
+            {menu === q.id && (
+              <div className="flex flex-wrap gap-2 border-t border-line pb-2 pt-3">
+                <button type="button" onClick={() => { setMenu(""); setEditing(q); }} className={pill}>
+                  {bn.shelf.edit}
+                </button>
+                <ConfirmButton label={bn.shelf.quoteRemove} question={bn.shelf.quoteRemoveQ} onConfirm={() => void remove(q.id)} className={pill} />
+              </div>
             )}
-            <ConfirmButton
-              label={bn.shelf.remove}
-              question={bn.shelf.quoteRemoveQ}
-              onConfirm={() => void remove(q.id)}
-              className="mt-2 min-h-11 rounded-full border border-line px-4 text-sm"
-            />
           </li>
         ))}
       </ul>
+
+      {/* মোবাইলে নিচের মেনুর ওপরে ভেসে থাকে */}
+      <div className="sticky bottom-20 z-10 mt-4 lg:bottom-4">
+        <button type="button" onClick={() => setEditing("new")} className={`${primaryPill} flex w-full items-center justify-center gap-2 shadow-lg`}>
+          <Icon name="plus" size={18} />
+          {bn.shelf.quoteNew}
+        </button>
+      </div>
+
+      {editing && (
+        <QuoteSheet
+          quote={editing === "new" ? undefined : editing}
+          books={books}
+          onSaved={() => {
+            setEditing(null);
+            setQuery("");
+            setVersion((v) => v + 1);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
-  );
-}
-
-function QuoteForm({ books, onAdded }: { books: BookWithId[]; onAdded: () => void }) {
-  const [text, setText] = useState("");
-  const [bookId, setBookId] = useState("");
-  const [page, setPage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const idRef = useRef<string>("");
-
-  async function submit() {
-    if (busy) return;
-    if (!text.trim()) {
-      setErr(bn.shelf.quoteTextRequired);
-      return;
-    }
-    if (!idRef.current) idRef.current = newId(); // ব্যর্থ হলে একই id-তে retry ⇒ duplicate হয় না
-    const book = books.find((b) => b.id === bookId);
-    setBusy(true);
-    setErr(null);
-    try {
-      await (await getQuoteRepo()).create({
-        id: idRef.current,
-        text,
-        page,
-        ...(book ? { bookId: book.id, bookTitle: book.title } : {}),
-      });
-      idRef.current = "";
-      setText("");
-      setPage("");
-      onAdded();
-    } catch {
-      setErr(bn.shelf.saveFailed);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section aria-label={bn.shelf.quotesTitle} className="rounded-2xl border border-line bg-surface p-4">
-      <label className="mb-3 block text-sm">
-        {bn.shelf.quoteTextLabel}
-        <textarea value={text} maxLength={QUOTE_MAX} rows={4} onChange={(e) => setText(e.target.value)} className={`${field} mt-1 font-serif`} />
-      </label>
-      <label className="mb-3 block text-sm">
-        {bn.shelf.quoteBookLabel}
-        <select value={bookId} onChange={(e) => setBookId(e.target.value)} className={`${field} mt-1`}>
-          <option value="">{bn.shelf.quoteNoBook}</option>
-          {books.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="mb-3 block text-sm">
-        {bn.shelf.quotePageLabel}
-        <input value={page} maxLength={QUOTE_PAGE_MAX} onChange={(e) => setPage(e.target.value)} className={`${field} mt-1`} />
-      </label>
-      {err && <p role="alert" className="mb-3 text-accent-text">{err}</p>}
-      <button type="button" onClick={() => void submit()} aria-disabled={busy} className="min-h-11 rounded-full bg-btn-bg px-5 text-btn-tx aria-disabled:opacity-60">
-        {bn.shelf.quoteAdd}
-      </button>
-    </section>
   );
 }
