@@ -1714,7 +1714,7 @@ export const bn = {
     statusLabel: "অবস্থা",
     finishedToday: "আজই শেষ করলাম",
     finishedTodayHint: "বন্ধ থাকলে তারিখ বসবে না, এ বছরের হিসাবেও ধরা হবে না।",
-    moreInfo: "আরও তথ্য (ক্যাটাগরি, বর্ণনা, মলাট)",
+    coverShort: "মলাট",
     discard: "লেখা মুছে যাবে। বন্ধ করতে আবার চাপুন।",
     added: (t: string, s: string) => `“${t}” — “${s}” তালিকায় যোগ হয়েছে ✓`,
     bulkRead: "এই বইগুলো আগে পড়েছি",

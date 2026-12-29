@@ -7,15 +7,21 @@ import { BOOK_CATEGORY_MAX, BOOK_CATEGORY_PRESETS, cleanCategory, foldText } fro
 import { DiarySheet } from "../diary/DiarySheet";
 import { field } from "./shared";
 
-type Props = { value: string; known: readonly string[]; onChange: (v: string) => void };
+type Props = {
+  value: string;
+  known: readonly string[];
+  onChange: (v: string) => void;
+  /** সরু সারিতে: ওপরের লেবেল ছাড়া */
+  bare?: boolean;
+};
 
 /** ক্যাটাগরি: এক ঘর; চাপলে খোঁজসহ তালিকা, তালিকায় না থাকলে সেখান থেকেই নতুন যোগ */
-export function CategoryField({ value, known, onChange }: Props) {
+export function CategoryField({ value, known, onChange, bare }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <p className="text-sm">{bn.shelf.categoryLabel}</p>
-      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className={`${field} mt-1 flex items-center gap-2 text-left`}>
+      {!bare && <p className="text-sm">{bn.shelf.categoryLabel}</p>}
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className={`${field} ${bare ? "" : "mt-1"} flex min-h-12 items-center gap-2 text-left`}>
         <span className={`min-w-0 flex-1 break-words ${value ? "" : "text-muted"}`}>{value || bn.shelf.categoryChoose}</span>
         <Icon name="chevron" size={18} className="shrink-0 rotate-90 text-muted" />
       </button>

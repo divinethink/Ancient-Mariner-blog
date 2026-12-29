@@ -10,8 +10,8 @@ import { BOOK_AUTHOR_MAX, BOOK_NOTE_MAX, BOOK_TITLE_MAX, bookKey, cleanCategory 
 import type { BookStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
 import { DiarySheet } from "../diary/DiarySheet";
-import { CoverPicker } from "../posts/[postId]/edit/CoverPicker";
 import { CategoryField } from "./CategoryField";
+import { CoverTile } from "./CoverTile";
 import { MarkFields } from "./MarkFields";
 import { STATUS_LABEL, field, pill, primaryPill } from "./shared";
 
@@ -109,14 +109,17 @@ export function BookForm({ status: initialStatus, category: initialCategory, tod
       }
     >
       {!dirty && tabs}
-      <label className="block text-sm">
-        {bn.shelf.titleLabel}
-        <input value={title} maxLength={BOOK_TITLE_MAX} onChange={(e) => { setTitle(e.target.value); setErr(null); setLeaving(false); }} className={`${field} mt-1`} />
-      </label>
-      <label className="block text-sm">
-        {bn.shelf.authorLabel}
-        <input value={author} maxLength={BOOK_AUTHOR_MAX} onChange={(e) => setAuthor(e.target.value)} className={`${field} mt-1`} />
-      </label>
+      <div className="space-y-2">
+        <input value={title} maxLength={BOOK_TITLE_MAX} aria-label={bn.shelf.titleLabel} placeholder={bn.shelf.titleLabel} onChange={(e) => { setTitle(e.target.value); setErr(null); setLeaving(false); }} className={field} />
+        <input value={author} maxLength={BOOK_AUTHOR_MAX} aria-label={bn.shelf.authorLabel} placeholder={bn.shelf.authorLabel} onChange={(e) => setAuthor(e.target.value)} className={field} />
+        <div className="flex items-stretch gap-2">
+          <div className="min-w-0 flex-1">
+            <CategoryField bare value={category} known={known} onChange={setCategory} />
+          </div>
+          <CoverTile value={cover} disabled={busy} onChange={setCover} />
+        </div>
+        <textarea value={desc} maxLength={BOOK_NOTE_MAX} rows={2} aria-label={bn.shelf.descLabel} placeholder={bn.shelf.descLabel} onChange={(e) => setDesc(e.target.value)} className={`${field} block font-serif`} />
+      </div>
       <div className="space-y-2">
         <p className="text-sm">{bn.shelf.statusLabel}</p>
         <Segmented
@@ -129,17 +132,6 @@ export function BookForm({ status: initialStatus, category: initialCategory, tod
         {status === "finished" && <Toggle checked={endedToday} onChange={setEndedToday} label={bn.shelf.finishedToday} hint={bn.shelf.finishedTodayHint} />}
       </div>
       <MarkFields priority={priority} summary={summary} onPriority={setPriority} onSummary={setSummary} />
-      <details className="rounded-2xl border border-line bg-surface px-3">
-        <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold">{bn.shelf.moreInfo}</summary>
-        <div className="space-y-3 pb-3">
-          <CategoryField value={category} known={known} onChange={setCategory} />
-          <label className="block text-sm">
-            {bn.shelf.descLabel}
-            <textarea value={desc} maxLength={BOOK_NOTE_MAX} rows={3} onChange={(e) => setDesc(e.target.value)} className={`${field} mt-1 font-serif`} />
-          </label>
-          <CoverPicker value={cover} disabled={busy} shape="square" labels={bn.shelf.cover} onChange={setCover} />
-        </div>
-      </details>
     </DiarySheet>
   );
 }
