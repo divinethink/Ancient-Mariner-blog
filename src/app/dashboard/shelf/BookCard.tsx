@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { BookPatch, BookWithId } from "@/data/bookRepo";
 import { Icon } from "@/components/icons";
 import { ClampText } from "@/components/ui/ClampText";
+import { Toggle } from "@/components/ui/Toggle";
 import { bn } from "@/i18n/bn";
 import { BOOK_AUTHOR_MAX, BOOK_NOTE_MAX, BOOK_TITLE_MAX, cleanCategory } from "@/lib/books";
 import type { BookStatus } from "@/lib/enums";
@@ -89,11 +90,26 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
 
       {open && (
         <div className={`space-y-3 border-t border-line ${inSheet ? "pt-3" : "p-3"}`}>
-          <p className="text-xs text-muted">
-            {isPub ? bn.shelf.visibilityPublic : bn.shelf.visibilityPrivate}
-            {b.startDay && ` · ${bn.shelf.started(dayText(b.startDay))}`}
-            {done && b.endDay && ` · ${bn.shelf.ended(dayText(b.endDay))}`}
-          </p>
+          <div className="border-b border-line pb-2">
+            <Toggle
+              checked={isPub}
+              onChange={(v) => {
+                if (!busy) void onSave({ visibility: v ? "public" : "private" });
+              }}
+              label={
+                <span className="flex items-center gap-2 text-base font-medium">
+                  <Icon name={isPub ? "globe" : "lock"} size={18} />
+                  {bn.shelf.publicLabel}
+                </span>
+              }
+              hint={isPub ? bn.shelf.publicOn : bn.shelf.publicOff}
+            />
+          </div>
+          {(b.startDay || (done && b.endDay)) && (
+            <p className="text-xs text-muted">
+              {[b.startDay && bn.shelf.started(dayText(b.startDay)), done && b.endDay && bn.shelf.ended(dayText(b.endDay))].filter(Boolean).join(" · ")}
+            </p>
+          )}
           {b.note && !editing && <ClampText text={b.note} more={bn.ideas.more} less={bn.ideas.less} className="font-serif text-base" />}
           {b.status === "paused" && <p className="text-xs text-muted">{bn.shelf.pausedNote}</p>}
 
@@ -128,7 +144,7 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
                 )}
               </div>
 
-              <div className="grid grid-cols-4 gap-2 border-t border-line pt-3">
+              <div className="grid grid-cols-3 gap-2 border-t border-line pt-3">
                 <button type="button" aria-pressed={b.owned} aria-label={b.owned ? bn.shelf.unmarkOwned : bn.shelf.ownedShort} disabled={busy} onClick={() => void onSave({ owned: !b.owned })} className={tile}>
                   <span className={`${tileIcon} ${b.owned ? "bg-btn-bg text-btn-tx" : ""}`}><Icon name={b.owned ? "check" : "bookmark"} size={20} /></span>
                   {bn.shelf.ownedShort}
@@ -141,22 +157,6 @@ export function BookCard({ book: b, busy, known, showStatus, onTick, onStatus, o
                   <span className={tileIcon}><Icon name="image" size={20} /></span>
                   {bn.shelf.coverBtn}
                 </button>
-                {isPub ? (
-                  <button type="button" disabled={busy} onClick={() => void onSave({ visibility: "private" })} className={tile}>
-                    <span className={tileIcon}><Icon name="lock" size={20} /></span>
-                    {bn.shelf.privateShort}
-                  </button>
-                ) : (
-                  <ConfirmButton
-                    label={<><span className={tileIcon}><Icon name="globe" size={20} /></span>{bn.shelf.publicShort}</>}
-                    question={bn.shelf.makePublicQ}
-                    yesLabel={bn.shelf.yes}
-                    disabled={busy}
-                    onConfirm={() => void onSave({ visibility: "public" })}
-                    className={tile}
-                    askClassName="col-span-full justify-center rounded-2xl border border-line p-3"
-                  />
-                )}
               </div>
 
               <div className="flex justify-center">
