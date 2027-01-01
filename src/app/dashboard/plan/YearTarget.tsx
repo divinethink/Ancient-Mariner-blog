@@ -23,13 +23,14 @@ export function YearTarget({ kind, done, target, busy, onSave }: Props) {
   const fraction = targetFraction(done, target);
 
   return (
-    <div className="mb-3 rounded-2xl border border-line bg-surface p-4">
+    <div className="border-t border-line bg-bg px-5 py-3">
       {text === null ? (
         <>
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 text-sm">
               <span className="block font-semibold">{t.targetTitle[kind]}</span>
-              <span className="text-muted">{target ? t.targetCount(num(done), num(target)) : t.targetNone}</span>
+              <span className="block text-muted">{target ? t.targetCount(num(done), num(target)) : t.targetNone}</span>
+              {target > 0 && <span className="block text-xs text-muted">{t.targetCounted}</span>}
             </p>
             <button
               type="button"
@@ -37,7 +38,7 @@ export function YearTarget({ kind, done, target, busy, onSave }: Props) {
                 setText(target ? num(target) : "");
                 setInvalid(false);
               }}
-              className={chip}
+              className={`${chip} shrink-0 bg-surface`}
             >
               {target ? t.targetEdit : t.targetSet}
             </button>

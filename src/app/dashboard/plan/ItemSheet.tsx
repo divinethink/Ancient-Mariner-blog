@@ -8,6 +8,7 @@ import { getPlanRepo } from "@/data/planRepo.wire";
 import { syncPublicTravel } from "@/data/publicSync";
 import type { TripWithId } from "@/data/tripRepo";
 import { getTripRepo } from "@/data/tripRepo.wire";
+import { Icon } from "@/components/icons";
 import { Segmented } from "@/components/ui/Segmented";
 import { bn } from "@/i18n/bn";
 import { newId } from "@/lib/id";
@@ -53,6 +54,8 @@ export function ItemSheet({ year, item, sections, defaultSection, defaultQuarter
   const [target, setTarget] = useState(item?.targetCount ? num(item.targetCount) : "");
   const [done, setDone] = useState(item?.doneCount ? num(item.doneCount) : "");
   const [busy, setBusy] = useState(false);
+  /** নতুন লক্ষ্যে শুরুতে শুধু নাম; বাকি ঘর "আরও"-তে */
+  const [more, setMore] = useState(Boolean(item));
   const [error, setError] = useState("");
   const linked = Boolean(item?.bookId || item?.tripId);
   const [plain, setPlain] = useState(false);
@@ -69,7 +72,10 @@ export function ItemSheet({ year, item, sections, defaultSection, defaultQuarter
     if (!linked && !linking && title.trim() === "") return setError(t.needTitle);
     const targetCount = linking ? null : parseCount(target, 1);
     const doneCount = linking ? null : parseCount(done, 0);
-    if (targetCount === undefined || doneCount === undefined) return setError(t.badCount);
+    if (targetCount === undefined || doneCount === undefined) {
+      setMore(true);
+      return setError(t.badCount);
+    }
     setBusy(true);
     setError("");
     try {
@@ -117,14 +123,14 @@ export function ItemSheet({ year, item, sections, defaultSection, defaultQuarter
       busy={busy}
       footer={
         <>
-          {error && (
-            <p role="alert" className="text-sm text-accent-text">
-              {error}
-            </p>
-          )}
-          <button type="button" disabled={busy} onClick={() => void save()} className={primary}>
-            {busy ? t.saving : t.save}
-          </button>
+              {error && (
+                <p role="alert" className="text-sm text-accent-text">
+                  {error}
+                </p>
+              )}
+              <button type="button" disabled={busy} onClick={() => void save()} className={primary}>
+                {busy ? t.saving : t.save}
+              </button>
         </>
       }
     >
@@ -172,6 +178,17 @@ export function ItemSheet({ year, item, sections, defaultSection, defaultQuarter
         />
       )}
       {!linked && !linking && text(t.fieldTitle, title, setTitle, PLAN_TITLE_MAX)}
+      <button
+        type="button"
+        aria-expanded={more}
+        onClick={() => setMore(!more)}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-line px-4 text-sm text-accent-text"
+      >
+        <span className="text-left">{more ? t.less : quarter === null ? t.moreFields : t.moreWithQuarter(t.quarterShort[quarter - 1])}</span>
+        <Icon name="chevron" size={18} className={more ? "-rotate-90" : "rotate-90"} />
+      </button>
+      {more && (
+        <>
       {text(t.fieldWhy, why, setWhy, PLAN_LINE_MAX)}
       {text(t.fieldNext, nextStep, setNextStep, PLAN_LINE_MAX)}
       <label className="block text-sm">
@@ -203,6 +220,8 @@ export function ItemSheet({ year, item, sections, defaultSection, defaultQuarter
         {t.fieldNote}
         <textarea value={note} rows={3} maxLength={PLAN_NOTE_MAX} onChange={(e) => setNote(e.target.value)} className={`${field} mt-1`} />
       </label>
+        </>
+      )}
     </DiarySheet>
   );
 }

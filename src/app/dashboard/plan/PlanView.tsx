@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Icon } from "@/components/icons";
 import { AddToggle } from "@/components/ui/AddToggle";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { BookPatch, BookWithId } from "@/data/bookRepo";
@@ -38,7 +39,7 @@ import { FinishSheet } from "../shelf/FinishSheet";
 import { BeenSheet } from "./BeenSheet";
 import { CarrySheet } from "./CarrySheet";
 import { ItemSheet } from "./ItemSheet";
-import { STATUS_LABEL, chip, field, fractionOf, num, primary, sectionList, tally, type Row } from "./shared";
+import { STATUS_LABEL, chip, field, fractionOf, num, primary, sectionList, tally, type Row, type SectionInfo } from "./shared";
 import { YearTarget } from "./YearTarget";
 
 type Data = {
@@ -71,8 +72,8 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
-  const [section, setSection] = useState("book");
-  const [sheet, setSheet] = useState<{ item?: PlanItemWithId } | null>(null);
+  /** `section` = যে খাতের ＋ বা লক্ষ্যে চাপা হয়েছে */
+  const [sheet, setSheet] = useState<{ item?: PlanItemWithId; section: string } | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -109,9 +110,6 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const items: Row[] = (ready?.items ?? []).map((i) => resolveItem(i, books, trips));
   const custom = ready?.plan?.customSections ?? [];
   const sections = sectionList(custom, items);
-  const current = sections.find((s) => s.id === section) ?? sections[0];
-  const inSection = items.filter((i) => i.section === current.id);
-  const shown = inSection.filter((i) => quarter === null || i.quarter === quarter);
   const targets = {
     book: yearTarget(year, ready?.plan?.bookTarget, ready?.legacy.book),
     travel: yearTarget(year, ready?.plan?.tripTarget, ready?.legacy.trip),
@@ -124,8 +122,9 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const quarterTally = quarter === null ? null : tally(items.filter((i) => i.quarter === quarter));
   /** কার্ডে বাছাই অনুযায়ী হিসাব */
   const shownTally = quarterTally ?? yearTally;
-  /** "মোট" বাছা থাকলে পর্যালোচনার বোতাম চলতি (পুরনো বছরে ৪র্থ) ত্রৈমাসিকের */
-  const reviewQuarter: Quarter = quarter ?? (year === thisYear ? quarterOf(today) : 4);
+  /** পর্যালোচনার বোতাম শুধু শেষ হওয়া ত্রৈমাসিকের জন্য; ০ = এখনো কোনোটি শেষ হয়নি */
+  const endedQuarter = year < thisYear ? 4 : year === thisYear ? quarterOf(today) - 1 : 0;
+  const reviewQuarter = (quarter ?? endedQuarter) as Quarter;
   const starred = items.filter((i) => i.starred && i.status !== "dropped");
 
   const unfinished = items.filter((i) => !i.missing && i.status !== "done" && i.status !== "dropped");
@@ -134,7 +133,6 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const goYear = (y: number) => {
     setYear(y);
     setQuarter(null);
-    setSection("book");
     setMenuFor(null);
     setNaming(null);
     setCarrying(false);
@@ -216,7 +214,6 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     const id = newId();
     void act(async () => {
       await (await getPlanRepo()).setCustomSections(year, [...custom, { id, name }]);
-      setSection(id);
       setNaming(null);
     });
   }
@@ -256,20 +253,31 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
       i.targetCount ? `${num(i.doneCount ?? 0)} / ${num(i.targetCount)}` : "",
     ].filter(Boolean);
     return (
-      <li key={i.id} className="p-3">
+      <li key={i.id} className="px-2 py-2">
         <div className="flex items-start gap-2">
           {tickBox(i, name)}
-          <div className="min-w-0 flex-1 pt-2">
-            <p className={`break-words font-semibold ${done ? "line-through" : ""}`}>{name}</p>
-            <p className="text-sm text-muted">{meta.join(" · ")}</p>
-            {i.note && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted">{i.note}</p>}
-          </div>
+          <button
+            type="button"
+            disabled={i.missing}
+            onClick={() => {
+              setMenuFor(null);
+              setSheet({ item: i, section: i.section });
+            }}
+            className="min-h-11 min-w-0 flex-1 pt-2 text-left"
+          >
+            <span className={`block break-words font-semibold leading-snug ${done ? "text-muted line-through" : ""}`}>
+              {i.starred && <span className="text-accent-text">★ </span>}
+              {name}
+            </span>
+            <span className="mt-0.5 block text-sm text-muted">{meta.join(" · ")}</span>
+            {i.note && <span className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-sm text-muted">{i.note}</span>}
+          </button>
           <button
             type="button"
             aria-label={t.more}
             aria-expanded={open}
             onClick={() => setMenuFor(open ? null : i.id)}
-            className="size-11 shrink-0 rounded-full border border-line text-xl text-muted"
+            className="size-11 shrink-0 rounded-full text-xl text-muted hover:bg-line"
           >
             ⋯
           </button>
@@ -300,7 +308,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
               type="button"
               onClick={() => {
                 setMenuFor(null);
-                setSheet({ item: i });
+                setSheet({ item: i, section: i.section });
               }}
               className={chip}
             >
@@ -340,6 +348,72 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     );
   }
 
+  function sectionCard(s: SectionInfo) {
+    const mine = items.filter((i) => i.section === s.id);
+    const shown = mine.filter((i) => quarter === null || i.quarter === quarter);
+    const c = tally(mine, targetsIn(s.id));
+    const kind = s.id === "book" || s.id === "travel" ? s.id : null;
+    const headingId = `plan-section-${s.id}`;
+    return (
+      <section key={s.id} aria-labelledby={headingId} className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+        <header className="flex items-center gap-3 py-3 pl-5 pr-3">
+          <div className="min-w-0 flex-1">
+            <h3 id={headingId} className="break-words font-serif text-lg font-bold leading-snug">
+              {s.name}
+            </h3>
+            <p className="text-sm text-muted">{c.total === 0 && mine.length === 0 ? t.sectionNone : t.sectionCount(num(c.done), num(c.total))}</p>
+          </div>
+          <button
+            type="button"
+            aria-label={t.addIn(s.name)}
+            onClick={() => setSheet({ section: s.id })}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-bg text-accent-text hover:bg-line"
+          >
+            <Icon name="plus" size={20} strokeWidth={2.2} />
+          </button>
+        </header>
+        {c.percent !== null && c.percent > 0 && (
+          <span aria-hidden className="mx-5 mb-3 block h-1 overflow-hidden rounded-full bg-line">
+            <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${c.percent}%` }} />
+          </span>
+        )}
+        {kind && (
+          <YearTarget
+            key={`${year}-${kind}`}
+            kind={kind}
+            done={targetDone[kind]}
+            target={targets[kind]}
+            busy={busy}
+            onSave={(n) => void act(() => saveYearGoal(year, kind === "book" ? "book" : "trip", n))}
+          />
+        )}
+        {shown.length > 0 ? (
+          <ul className="divide-y divide-line border-t border-line">{shown.map(row)}</ul>
+        ) : (
+          mine.length > 0 && <p className="border-t border-line px-5 py-3 text-sm text-muted">{t.emptyQuarter}</p>
+        )}
+        {s.custom && mine.length === 0 && (
+          <div className="border-t border-line px-3 py-2">
+            <ConfirmButton
+              label={t.removeSection}
+              question={t.removeSectionQ}
+              disabled={busy}
+              onConfirm={() =>
+                void act(async () => {
+                  const repo = await getPlanRepo();
+                  // অন্য ট্যাবে লক্ষ্য যোগ হয়ে থাকতে পারে
+                  if ((await repo.listItems(year)).some((i) => i.section === s.id)) return;
+                  await repo.setCustomSections(year, custom.filter((x) => x.id !== s.id));
+                }, t.removeFailed)
+              }
+              className={chip}
+            />
+          </div>
+        )}
+      </section>
+    );
+  }
+
   const yearButton = "size-11 rounded-full text-xl text-accent-text disabled:opacity-40";
 
   return (
@@ -365,43 +439,46 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
           </button>
         </div>
       )}
-      {error && (
-        <p role="alert" className="mb-3 text-sm text-accent-text">
-          {error}
-        </p>
-      )}
-
-      {note && (
-        <p role="status" className="mb-3 text-sm text-muted">
-          {note}
-        </p>
+      {(error || note) && (
+        <div className="sticky top-2 z-20 mb-3 rounded-2xl border border-line bg-surface px-4 py-3 text-sm shadow-md">
+          {error && (
+            <p role="alert" className="text-accent-text">
+              {error}
+            </p>
+          )}
+          {note && (
+            <p role="status" className="text-muted">
+              {note}
+            </p>
+          )}
+        </div>
       )}
 
       {!ready ? (
         !failed && <p role="status" className="text-muted">{t.loading}</p>
       ) : (
         <>
-          <section className="rounded-3xl border border-line bg-surface p-5">
+          <section className="rounded-3xl border border-line bg-surface p-5 shadow-sm">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-serif text-lg font-bold">{quarter === null ? t.progress : t.quarterProgress(t.quarterShort[quarter - 1])}</h2>
                 <p className="text-sm text-muted">{shownTally.total ? t.doneOf(num(shownTally.total), num(shownTally.done)) : t.noGoals}</p>
               </div>
-              {shownTally.percent !== null && <p className="font-serif text-3xl font-bold text-accent-text">{num(shownTally.percent)}%</p>}
+              {shownTally.percent !== null && <p className="font-serif text-4xl font-bold leading-none text-accent-text">{num(shownTally.percent)}%</p>}
             </div>
             {shownTally.percent !== null && (
               <span aria-hidden className="mt-3 block h-2 overflow-hidden rounded-full bg-line">
                 <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${shownTally.percent}%` }} />
               </span>
             )}
-            <div role="group" aria-label={t.fieldQuarter} className="mt-4 grid grid-cols-5 gap-2">
+            <div role="group" aria-label={t.fieldQuarter} className="mt-4 grid grid-cols-5 gap-1 rounded-full border border-line bg-bg p-1">
               {([null, 1, 2, 3, 4] as const).map((q) => (
                 <button
                   key={q ?? "all"}
                   type="button"
                   aria-pressed={quarter === q}
                   onClick={() => setQuarter(q)}
-                  className={`min-h-11 rounded-2xl border border-line text-sm ${quarter === q ? "bg-btn-bg font-semibold text-btn-tx" : "text-muted"}`}
+                  className={`min-h-11 rounded-full text-sm ${quarter === q ? "bg-btn-bg font-semibold text-btn-tx shadow-sm" : "text-muted"}`}
                 >
                   {q === null ? t.totalTab : t.quarterShort[q - 1]}
                 </button>
@@ -410,7 +487,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             <p className="mt-2 text-center text-xs text-muted">{quarter === null ? t.allQuarters : t.quarterMonths[quarter - 1]}</p>
           </section>
 
-          {(year < thisYear || (year === thisYear && reviewQuarter <= quarterOf(today))) && (
+          {endedQuarter > 0 && reviewQuarter <= endedQuarter && (
             <Link href={`/dashboard/plan/review?year=${year}&q=${reviewQuarter}`} className={`${chip} mt-3 flex w-full items-center justify-center text-accent-text`}>
               {t.review.open(t.quarterShort[reviewQuarter - 1])}
             </Link>
@@ -419,7 +496,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
           {items.length === 0 && yearTally.total === 0 && (
             <div className="mt-4 space-y-3">
               <EmptyState icon="check" text={t.empty} />
-              <button type="button" onClick={() => setSheet({})} className={primary}>
+              <button type="button" onClick={() => setSheet({ section: "book" })} className={primary}>
                 {t.addFirst}
               </button>
             </div>
@@ -427,8 +504,8 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
 
           {starred.length > 0 && (
             <>
-              <h2 className="mb-2 mt-6 font-serif text-xl font-bold">{t.topThree}</h2>
-              <ol className="divide-y divide-line rounded-2xl border border-line bg-surface">
+              <h2 className="mb-3 mt-7 font-serif text-xl font-bold">{t.topThree}</h2>
+              <ol className="divide-y divide-line rounded-3xl border border-line bg-surface shadow-sm">
                 {starred.map((i, index) => (
                   <li key={i.id} className="flex gap-3 p-4">
                     <span aria-hidden className="font-serif text-2xl font-bold text-accent-text">
@@ -445,33 +522,8 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             </>
           )}
 
-          <div className="mb-2 mt-6 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-serif text-xl font-bold">{t.sectionsTitle}</h2>
-            <button type="button" onClick={() => setSheet({})} className="ml-auto min-h-11 rounded-full bg-btn-bg px-4 text-sm font-semibold text-btn-tx">
-              {t.add}
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {sections.map((s) => {
-              const c = tally(items.filter((i) => i.section === s.id), targetsIn(s.id));
-              const on = s.id === current.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => {
-                    setSection(s.id);
-                    setMenuFor(null);
-                  }}
-                  className={`min-h-16 rounded-2xl border bg-surface p-3 text-left ${on ? "border-2 border-btn-bg" : "border-line"}`}
-                >
-                  <span className="block break-words font-serif font-bold">{s.name}</span>
-                  <span className="text-sm text-muted">{c.total === 0 ? t.sectionNone : t.sectionCount(num(c.done), num(c.total))}</span>
-                </button>
-              );
-            })}
-          </div>
+          <h2 className="mb-3 mt-7 font-serif text-xl font-bold">{t.sectionsTitle}</h2>
+          <div className="space-y-4">{sections.map(sectionCard)}</div>
 
           <div className="mt-3">
             {naming !== null ? (
@@ -504,47 +556,6 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
               <AddToggle label={t.ownSection} onClick={() => setNaming("")} />
             ) : null}
           </div>
-
-          <div className="mb-2 mt-6 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-serif text-xl font-bold">{current.name}</h2>
-            {current.custom &&
-              (inSection.length === 0 ? (
-                <ConfirmButton
-                  label={t.removeSection}
-                  question={t.removeSectionQ}
-                  disabled={busy}
-                  onConfirm={() =>
-                    void act(async () => {
-                      const repo = await getPlanRepo();
-                      // অন্য ট্যাবে লক্ষ্য যোগ হয়ে থাকতে পারে
-                      if ((await repo.listItems(year)).some((i) => i.section === current.id)) return;
-                      await repo.setCustomSections(year, custom.filter((c) => c.id !== current.id));
-                    }, t.removeFailed)
-                  }
-                  className={chip}
-                />
-              ) : (
-                <span className="text-xs text-muted">{t.sectionHasGoals}</span>
-              ))}
-          </div>
-          {(current.id === "book" || current.id === "travel") && (
-            <YearTarget
-              key={`${year}-${current.id}`}
-              kind={current.id}
-              done={targetDone[current.id]}
-              target={targets[current.id]}
-              busy={busy}
-              onSave={(n) => {
-                const kind = current.id === "book" ? "book" : "trip";
-                void act(() => saveYearGoal(year, kind, n));
-              }}
-            />
-          )}
-          {shown.length > 0 ? (
-            <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">{shown.map(row)}</ul>
-          ) : (
-            <EmptyState icon="check" text={inSection.length > 0 ? t.emptyQuarter : t.emptySection} />
-          )}
 
           {/* চলতি বছরে অক্টোবর থেকে, পুরনো বছরে সব সময় */}
           {year < PLAN_YEAR_MAX && unfinished.length > 0 && (year < thisYear || (year === thisYear && quarterOf(today) === 4)) && (
@@ -617,7 +628,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
           year={year}
           item={sheet.item}
           sections={sections}
-          defaultSection={current.id}
+          defaultSection={sheet.section}
           defaultQuarter={quarter}
           books={books}
           trips={trips}
@@ -626,9 +637,8 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             setSheet(null);
             reload();
           }}
-          onSaved={(s) => {
+          onSaved={() => {
             setSheet(null);
-            setSection(s);
             reload();
           }}
         />
