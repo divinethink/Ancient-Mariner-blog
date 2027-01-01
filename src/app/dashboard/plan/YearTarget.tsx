@@ -30,7 +30,6 @@ export function YearTarget({ kind, done, target, busy, onSave }: Props) {
             <p className="min-w-0 text-sm">
               <span className="block font-semibold">{t.targetTitle[kind]}</span>
               <span className="block text-muted">{target ? t.targetCount(num(done), num(target)) : t.targetNone}</span>
-              {target > 0 && <span className="block text-xs text-muted">{t.targetCounted}</span>}
             </p>
             <button
               type="button"
@@ -43,7 +42,7 @@ export function YearTarget({ kind, done, target, busy, onSave }: Props) {
               {target ? t.targetEdit : t.targetSet}
             </button>
           </div>
-          {fraction !== null && (
+          {fraction !== null && fraction > 0 && (
             <span aria-hidden className="mt-2 block h-2 overflow-hidden rounded-full bg-line">
               <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${Math.round(fraction * 100)}%` }} />
             </span>

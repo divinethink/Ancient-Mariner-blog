@@ -67,6 +67,12 @@ const SECTION_PREVIEW = 3;
 const ORDER: Record<PlanStatus, number> = { pending: 0, doing: 0, done: 1, paused: 2, dropped: 3 };
 const rank = (i: Row) => (i.missing ? 4 : ORDER[i.status]);
 
+const toggled = (set: ReadonlySet<string>, id: string) => {
+  const next = new Set(set);
+  if (!next.delete(id)) next.add(id);
+  return next;
+};
+
 /** পরিকল্পনা পাতা — শুধু owner */
 export function PlanView({ title, initialYear }: { title: string; initialYear?: number | undefined }) {
   const t = bn.plan;
@@ -81,6 +87,8 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   /** `section` = যে খাতের ＋ বা লক্ষ্যে চাপা হয়েছে */
   const [sheet, setSheet] = useState<{ item?: PlanItemWithId; section: string } | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  /** নামে চেপে গুটিয়ে রাখা খাত */
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,6 +152,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     setNaming(null);
     setCarrying(false);
     setExpanded(new Set());
+    setClosed(new Set());
     setError("");
     setNote("");
     setFailed(false);
@@ -360,19 +369,43 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     const mine = items.filter((i) => i.section === s.id);
     const shown = mine.filter((i) => quarter === null || i.quarter === quarter).sort((a, b) => rank(a) - rank(b));
     const open = expanded.has(s.id);
-    const hidden = shown.length - SECTION_PREVIEW;
+    // গোটানো তালিকায় শুধু বাকি ও চলমান; সম্পন্ন, স্থগিত, বাদ ভাঁজের ভেতরে
+    const preview = shown.filter((i) => rank(i) === 0).slice(0, SECTION_PREVIEW);
+    const hidden = shown.length - preview.length;
+    const visible = open ? shown : preview;
     const c = tally(mine, targetsIn(s.id));
     const kind = s.id === "book" || s.id === "travel" ? s.id : null;
     const headingId = `plan-section-${s.id}`;
+    const collapsible = kind !== null || mine.length > 0 || s.custom;
+    const isClosed = collapsible && closed.has(s.id);
+    const count = c.total === 0 && mine.length === 0 ? t.sectionNone : t.sectionCount(num(c.done), num(c.total));
+    const title = (
+      <span className="block min-w-0">
+        <span className="block break-words font-serif text-lg font-bold leading-snug">{s.name}</span>
+        <span className="block text-sm text-muted">{count}</span>
+      </span>
+    );
     return (
       <section key={s.id} aria-labelledby={headingId} className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
         <header className="flex items-center gap-3 py-3 pl-5 pr-3">
-          <div className="min-w-0 flex-1">
-            <h3 id={headingId} className="break-words font-serif text-lg font-bold leading-snug">
-              {s.name}
-            </h3>
-            <p className="text-sm text-muted">{c.total === 0 && mine.length === 0 ? t.sectionNone : t.sectionCount(num(c.done), num(c.total))}</p>
-          </div>
+          <h3 id={headingId} className="min-w-0 flex-1">
+            {collapsible ? (
+              <button
+                type="button"
+                aria-expanded={!isClosed}
+                onClick={() => {
+                  setMenuFor(null);
+                  setClosed((prev) => toggled(prev, s.id));
+                }}
+                className="flex min-h-11 w-full items-center gap-2 text-left"
+              >
+                {title}
+                <Icon name="chevron" size={18} className={`shrink-0 text-muted ${isClosed ? "" : "rotate-90"}`} />
+              </button>
+            ) : (
+              title
+            )}
+          </h3>
           <button
             type="button"
             aria-label={t.addIn(s.name)}
@@ -382,64 +415,64 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             <Icon name="plus" size={20} strokeWidth={2.2} />
           </button>
         </header>
-        {c.percent !== null && c.percent > 0 && (
-          <span aria-hidden className="mx-5 mb-3 block h-1 overflow-hidden rounded-full bg-line">
-            <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${c.percent}%` }} />
-          </span>
-        )}
-        {kind && (
-          <YearTarget
-            key={`${year}-${kind}`}
-            kind={kind}
-            done={targetDone[kind]}
-            target={targets[kind]}
-            busy={busy}
-            onSave={(n) => void act(() => saveYearGoal(year, kind === "book" ? "book" : "trip", n))}
-          />
-        )}
-        {shown.length > 0 ? (
-          <ul id={`${headingId}-list`} className="divide-y divide-line border-t border-line">
-            {(open ? shown : shown.slice(0, SECTION_PREVIEW)).map(row)}
-          </ul>
-        ) : (
-          mine.length > 0 && <p className="border-t border-line px-5 py-3 text-sm text-muted">{t.emptyQuarter}</p>
-        )}
-        {hidden > 0 && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={`${headingId}-list`}
-            onClick={() => {
-              setMenuFor(null);
-              setExpanded((prev) => {
-                const next = new Set(prev);
-                if (!next.delete(s.id)) next.add(s.id);
-                return next;
-              });
-            }}
-            className="flex min-h-11 w-full items-center justify-center gap-1 border-t border-line text-sm font-semibold text-accent-text hover:bg-line"
-          >
-            {open ? t.less : t.showMore(num(hidden))}
-            <Icon name="chevron" size={16} className={open ? "-rotate-90" : "rotate-90"} />
-          </button>
-        )}
-        {s.custom && mine.length === 0 && (
-          <div className="border-t border-line px-3 py-2">
-            <ConfirmButton
-              label={t.removeSection}
-              question={t.removeSectionQ}
-              disabled={busy}
-              onConfirm={() =>
-                void act(async () => {
-                  const repo = await getPlanRepo();
-                  // অন্য ট্যাবে লক্ষ্য যোগ হয়ে থাকতে পারে
-                  if ((await repo.listItems(year)).some((i) => i.section === s.id)) return;
-                  await repo.setCustomSections(year, custom.filter((x) => x.id !== s.id));
-                }, t.removeFailed)
-              }
-              className={chip}
-            />
-          </div>
+        {!isClosed && (
+          <>
+            {c.percent !== null && c.percent > 0 && (
+              <span aria-hidden className="mx-5 mb-3 block h-1 overflow-hidden rounded-full bg-line">
+                <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${c.percent}%` }} />
+              </span>
+            )}
+            {kind && (
+              <YearTarget
+                key={`${year}-${kind}`}
+                kind={kind}
+                done={targetDone[kind]}
+                target={targets[kind]}
+                busy={busy}
+                onSave={(n) => void act(() => saveYearGoal(year, kind === "book" ? "book" : "trip", n))}
+              />
+            )}
+            {shown.length > 0 ? (
+              <ul id={`${headingId}-list`} className="divide-y divide-line border-t border-line">
+                {visible.map(row)}
+              </ul>
+            ) : (
+              mine.length > 0 && <p className="border-t border-line px-5 py-3 text-sm text-muted">{t.emptyQuarter}</p>
+            )}
+            {hidden > 0 && (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={`${headingId}-list`}
+                onClick={() => {
+                  setMenuFor(null);
+                  setExpanded((prev) => toggled(prev, s.id));
+                }}
+                className="flex min-h-11 w-full items-center justify-center gap-1 border-t border-line text-sm font-semibold text-accent-text hover:bg-line"
+              >
+                {open ? t.less : preview.length > 0 ? t.showMore(num(hidden)) : t.showRest(num(hidden))}
+                <Icon name="chevron" size={16} className={open ? "-rotate-90" : "rotate-90"} />
+              </button>
+            )}
+            {s.custom && mine.length === 0 && (
+              <div className="border-t border-line px-3 py-2">
+                <ConfirmButton
+                  label={t.removeSection}
+                  question={t.removeSectionQ}
+                  disabled={busy}
+                  onConfirm={() =>
+                    void act(async () => {
+                      const repo = await getPlanRepo();
+                      // অন্য ট্যাবে লক্ষ্য যোগ হয়ে থাকতে পারে
+                      if ((await repo.listItems(year)).some((i) => i.section === s.id)) return;
+                      await repo.setCustomSections(year, custom.filter((x) => x.id !== s.id));
+                    }, t.removeFailed)
+                  }
+                  className={chip}
+                />
+              </div>
+            )}
+          </>
         )}
       </section>
     );
@@ -516,6 +549,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
               ))}
             </div>
             <p className="mt-2 text-center text-xs text-muted">{quarter === null ? t.allQuarters : t.quarterMonths[quarter - 1]}</p>
+            {quarter === null && (targets.book > 0 || targets.travel > 0) && <p className="text-center text-xs text-muted">{t.targetCounted}</p>}
           </section>
 
           {endedQuarter > 0 && reviewQuarter <= endedQuarter && (
@@ -670,7 +704,10 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
           }}
           onSaved={(s) => {
             // নতুন লক্ষ্যটি যেন ভাঁজের আড়ালে না পড়ে
-            if (!sheet.item) setExpanded((prev) => new Set(prev).add(s));
+            if (!sheet.item) {
+              setExpanded((prev) => new Set(prev).add(s));
+              setClosed((prev) => new Set([...prev].filter((x) => x !== s)));
+            }
             setSheet(null);
             reload();
           }}
