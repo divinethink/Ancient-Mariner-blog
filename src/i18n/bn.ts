@@ -1592,6 +1592,7 @@ export const bn = {
     moreFields: "আরও (কেন, পরের কাজ, ত্রৈমাসিক, নোট)",
     moreWithQuarter: (quarter: string) => `আরও · ${quarter} ত্রৈমাসিক`,
     less: "কম দেখুন",
+    showMore: (n: string) => `আরও ${n}টি দেখুন`,
     targetCounted: "অগ্রগতির হিসাবে এটিও একটি লক্ষ্য",
     newItem: "নতুন লক্ষ্য",
     editItem: "লক্ষ্য সম্পাদনা",

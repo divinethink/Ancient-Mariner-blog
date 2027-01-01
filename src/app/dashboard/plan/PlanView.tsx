@@ -61,6 +61,12 @@ function readBack<T>(id: string): T | null {
 }
 type TripBack = { status: TripWithId["status"]; districts: string[] };
 
+/** খাত গোটানো থাকলে কয়টি লক্ষ্য দেখা যায় */
+const SECTION_PREVIEW = 3;
+/** বাকি ও চলমান আগে, তারপর সম্পন্ন, স্থগিত, বাদ; মুছে যাওয়া সবার শেষে */
+const ORDER: Record<PlanStatus, number> = { pending: 0, doing: 0, done: 1, paused: 2, dropped: 3 };
+const rank = (i: Row) => (i.missing ? 4 : ORDER[i.status]);
+
 /** পরিকল্পনা পাতা — শুধু owner */
 export function PlanView({ title, initialYear }: { title: string; initialYear?: number | undefined }) {
   const t = bn.plan;
@@ -74,6 +80,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const [version, setVersion] = useState(0);
   /** `section` = যে খাতের ＋ বা লক্ষ্যে চাপা হয়েছে */
   const [sheet, setSheet] = useState<{ item?: PlanItemWithId; section: string } | null>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -136,6 +143,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     setMenuFor(null);
     setNaming(null);
     setCarrying(false);
+    setExpanded(new Set());
     setError("");
     setNote("");
     setFailed(false);
@@ -350,7 +358,9 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
 
   function sectionCard(s: SectionInfo) {
     const mine = items.filter((i) => i.section === s.id);
-    const shown = mine.filter((i) => quarter === null || i.quarter === quarter);
+    const shown = mine.filter((i) => quarter === null || i.quarter === quarter).sort((a, b) => rank(a) - rank(b));
+    const open = expanded.has(s.id);
+    const hidden = shown.length - SECTION_PREVIEW;
     const c = tally(mine, targetsIn(s.id));
     const kind = s.id === "book" || s.id === "travel" ? s.id : null;
     const headingId = `plan-section-${s.id}`;
@@ -388,9 +398,30 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
           />
         )}
         {shown.length > 0 ? (
-          <ul className="divide-y divide-line border-t border-line">{shown.map(row)}</ul>
+          <ul id={`${headingId}-list`} className="divide-y divide-line border-t border-line">
+            {(open ? shown : shown.slice(0, SECTION_PREVIEW)).map(row)}
+          </ul>
         ) : (
           mine.length > 0 && <p className="border-t border-line px-5 py-3 text-sm text-muted">{t.emptyQuarter}</p>
+        )}
+        {hidden > 0 && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={`${headingId}-list`}
+            onClick={() => {
+              setMenuFor(null);
+              setExpanded((prev) => {
+                const next = new Set(prev);
+                if (!next.delete(s.id)) next.add(s.id);
+                return next;
+              });
+            }}
+            className="flex min-h-11 w-full items-center justify-center gap-1 border-t border-line text-sm font-semibold text-accent-text hover:bg-line"
+          >
+            {open ? t.less : t.showMore(num(hidden))}
+            <Icon name="chevron" size={16} className={open ? "-rotate-90" : "rotate-90"} />
+          </button>
         )}
         {s.custom && mine.length === 0 && (
           <div className="border-t border-line px-3 py-2">
@@ -637,7 +668,9 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             setSheet(null);
             reload();
           }}
-          onSaved={() => {
+          onSaved={(s) => {
+            // নতুন লক্ষ্যটি যেন ভাঁজের আড়ালে না পড়ে
+            if (!sheet.item) setExpanded((prev) => new Set(prev).add(s));
             setSheet(null);
             reload();
           }}
