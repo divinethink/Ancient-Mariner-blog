@@ -66,7 +66,8 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const tz = useSiteTimezone();
   const [today] = useState(() => dayKey(Date.now(), tz));
   const [year, setYear] = useState(() => initialYear ?? Number(today.slice(0, 4)));
-  const [quarter, setQuarter] = useState<Quarter | null>(() => (year === Number(today.slice(0, 4)) ? quarterOf(today) : null));
+  /** null = মোট (পুরো বছর) */
+  const [quarter, setQuarter] = useState<Quarter | null>(null);
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
@@ -121,6 +122,10 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     (["book", "travel"] as const).filter((k) => id === undefined || id === k).map((k) => targetFraction(targetDone[k], targets[k]));
   const yearTally = tally(items, targetsIn());
   const quarterTally = quarter === null ? null : tally(items.filter((i) => i.quarter === quarter));
+  /** কার্ডে বাছাই অনুযায়ী হিসাব */
+  const shownTally = quarterTally ?? yearTally;
+  /** "মোট" বাছা থাকলে পর্যালোচনার বোতাম চলতি (পুরনো বছরে ৪র্থ) ত্রৈমাসিকের */
+  const reviewQuarter: Quarter = quarter ?? (year === thisYear ? quarterOf(today) : 4);
   const starred = items.filter((i) => i.starred && i.status !== "dropped");
 
   const unfinished = items.filter((i) => !i.missing && i.status !== "done" && i.status !== "dropped");
@@ -128,7 +133,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const reload = () => setVersion((v) => v + 1);
   const goYear = (y: number) => {
     setYear(y);
-    setQuarter(y === Number(today.slice(0, 4)) ? quarterOf(today) : null);
+    setQuarter(null);
     setSection("book");
     setMenuFor(null);
     setNaming(null);
@@ -339,9 +344,9 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-serif text-3xl font-bold">{title}</h1>
-        <div className="flex items-center rounded-full border border-line bg-surface">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h1 className="min-w-0 font-serif text-2xl font-bold">{title}</h1>
+        <div className="flex shrink-0 items-center rounded-full border border-line bg-surface">
           <button type="button" aria-label={t.prevYear} disabled={year <= PLAN_YEAR_MIN} onClick={() => goYear(year - 1)} className={yearButton}>
             ‹
           </button>
@@ -379,39 +384,35 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
           <section className="rounded-3xl border border-line bg-surface p-5">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="font-serif text-lg font-bold">{t.progress}</h2>
-                <p className="text-sm text-muted">{yearTally.total ? t.doneOf(num(yearTally.total), num(yearTally.done)) : t.noGoals}</p>
+                <h2 className="font-serif text-lg font-bold">{quarter === null ? t.progress : t.quarterProgress(t.quarterShort[quarter - 1])}</h2>
+                <p className="text-sm text-muted">{shownTally.total ? t.doneOf(num(shownTally.total), num(shownTally.done)) : t.noGoals}</p>
               </div>
-              {yearTally.percent !== null && <p className="font-serif text-3xl font-bold text-accent-text">{num(yearTally.percent)}%</p>}
+              {shownTally.percent !== null && <p className="font-serif text-3xl font-bold text-accent-text">{num(shownTally.percent)}%</p>}
             </div>
-            {yearTally.percent !== null && (
+            {shownTally.percent !== null && (
               <span aria-hidden className="mt-3 block h-2 overflow-hidden rounded-full bg-line">
-                <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${yearTally.percent}%` }} />
+                <span className="block h-full rounded-full bg-btn-bg" style={{ width: `${shownTally.percent}%` }} />
               </span>
             )}
-            <div role="group" aria-label={t.fieldQuarter} className="mt-4 grid grid-cols-4 gap-2">
-              {([1, 2, 3, 4] as const).map((q) => (
+            <div role="group" aria-label={t.fieldQuarter} className="mt-4 grid grid-cols-5 gap-2">
+              {([null, 1, 2, 3, 4] as const).map((q) => (
                 <button
-                  key={q}
+                  key={q ?? "all"}
                   type="button"
                   aria-pressed={quarter === q}
-                  onClick={() => setQuarter(quarter === q ? null : q)}
+                  onClick={() => setQuarter(q)}
                   className={`min-h-11 rounded-2xl border border-line text-sm ${quarter === q ? "bg-btn-bg font-semibold text-btn-tx" : "text-muted"}`}
                 >
-                  {t.quarterShort[q - 1]}
+                  {q === null ? t.totalTab : t.quarterShort[q - 1]}
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-center text-xs text-muted">
-              {quarter === null
-                ? t.allQuarters
-                : `${t.quarterMonths[quarter - 1]}${quarterTally?.total ? ` · ${t.doneOf(num(quarterTally.total), num(quarterTally.done))}` : ""}`}
-            </p>
+            <p className="mt-2 text-center text-xs text-muted">{quarter === null ? t.allQuarters : t.quarterMonths[quarter - 1]}</p>
           </section>
 
-          {quarter !== null && (year < thisYear || (year === thisYear && quarter <= quarterOf(today))) && (
-            <Link href={`/dashboard/plan/review?year=${year}&q=${quarter}`} className={`${chip} mt-3 flex w-full items-center justify-center text-accent-text`}>
-              {t.review.open(t.quarterShort[quarter - 1])}
+          {(year < thisYear || (year === thisYear && reviewQuarter <= quarterOf(today))) && (
+            <Link href={`/dashboard/plan/review?year=${year}&q=${reviewQuarter}`} className={`${chip} mt-3 flex w-full items-center justify-center text-accent-text`}>
+              {t.review.open(t.quarterShort[reviewQuarter - 1])}
             </Link>
           )}
 
@@ -461,7 +462,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
                   className={`min-h-16 rounded-2xl border bg-surface p-3 text-left ${on ? "border-2 border-btn-bg" : "border-line"}`}
                 >
                   <span className="block break-words font-serif font-bold">{s.name}</span>
-                  <span className="text-sm text-muted">{t.sectionCount(num(c.done), num(c.total))}</span>
+                  <span className="text-sm text-muted">{c.total === 0 ? t.sectionNone : t.sectionCount(num(c.done), num(c.total))}</span>
                 </button>
               );
             })}
