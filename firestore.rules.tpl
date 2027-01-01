@@ -1,5 +1,5 @@
 rules_version = '2';
-// P1b: posts / slugs / siteSettings · P2a: drafts · P3a: categories / tags / series · P3b: ideas / notes · P4b: pages · P5a: revisions · P5b: backups · P6: media · P7b: templates · P11b: comments · P11c: shareLinks · P12-৩: bookmarks / highlights · P14a-১: writingProjects / chapters · দিনলিপি-গ: letters · দিনলিপি-ঘ: books / quotes · দিনলিপি-চ: trips / specialDays (Arch §৯)। বাকি collection phase-অনুযায়ী যোগ হয়; বাকি সব deny-all।
+// P1b: posts / slugs / siteSettings · P2a: drafts · P3a: categories / tags / series · P3b: ideas / notes · P4b: pages · P5a: revisions · P5b: backups · P6: media · P7b: templates · P11b: comments · P11c: shareLinks · P12-৩: bookmarks / highlights · P14a-১: writingProjects / chapters · দিনলিপি-গ: letters · দিনলিপি-ঘ: books / quotes · দিনলিপি-চ: trips / specialDays · পরিকল্পনা: plans / planItems / planReviews (Arch §৯)। বাকি collection phase-অনুযায়ী যোগ হয়; বাকি সব deny-all।
 // placeholder scripts/render-rules.ts বসায়; rendered firestore.rules git-এ commit হয় না।
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -78,6 +78,62 @@ service cloud.firestore {
           && request.resource.data.kind in __SPECIAL_DAY_KIND__
           && request.resource.data.month is int && request.resource.data.month >= 1 && request.resource.data.month <= 12
           && request.resource.data.day is int && request.resource.data.day >= 1 && request.resource.data.day <= 31;
+    }
+
+    // পরিকল্পনা পাতা — সব শুধু owner
+    function validPlan(planId) {
+      return request.resource.data.ownerUid == '__OWNER_UID__'
+          && request.resource.data.year is int
+          && string(request.resource.data.year) == planId
+          && (!('bookTarget' in request.resource.data)
+              || (request.resource.data.bookTarget is int && request.resource.data.bookTarget >= 0 && request.resource.data.bookTarget <= 999))
+          && (!('tripTarget' in request.resource.data)
+              || (request.resource.data.tripTarget is int && request.resource.data.tripTarget >= 0 && request.resource.data.tripTarget <= 999))
+          && request.resource.data.get('customSections', []) is list
+          && request.resource.data.get('customSections', []).size() <= 12;
+    }
+    function validPlanItem() {
+      return request.resource.data.ownerUid == '__OWNER_UID__'
+          && request.resource.data.year is int
+          && request.resource.data.section is string
+          && request.resource.data.section.size() >= 1
+          && request.resource.data.section.size() <= 40
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 150
+          && (request.resource.data.title.size() >= 1 || 'bookId' in request.resource.data || 'tripId' in request.resource.data)
+          && !('bookId' in request.resource.data && 'tripId' in request.resource.data)
+          && request.resource.data.status in __PLAN_STATUS__
+          && request.resource.data.starred is bool
+          && request.resource.data.get('quarter', 1) in [1, 2, 3, 4]
+          && request.resource.data.get('why', '').size() <= 200
+          && request.resource.data.get('nextStep', '').size() <= 200
+          && request.resource.data.get('note', '').size() <= 1000
+          && (!('targetCount' in request.resource.data)
+              || (request.resource.data.targetCount is int && request.resource.data.targetCount >= 1 && request.resource.data.targetCount <= 9999))
+          && (!('doneCount' in request.resource.data)
+              || (request.resource.data.doneCount is int && request.resource.data.doneCount >= 0 && request.resource.data.doneCount <= 9999));
+    }
+    function validPlanReview(reviewId) {
+      return request.resource.data.ownerUid == '__OWNER_UID__'
+          && request.resource.data.year is int
+          && request.resource.data.quarter in [1, 2, 3, 4]
+          && reviewId == string(request.resource.data.year) + '-q' + string(request.resource.data.quarter)
+          && request.resource.data.get('good', '').size() <= 1000
+          && request.resource.data.get('blocked', '').size() <= 1000
+          && request.resource.data.get('next', '').size() <= 1000;
+    }
+
+    match /plans/{planId} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && validPlan(planId);
+    }
+    match /planItems/{id} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && validPlanItem();
+    }
+    match /planReviews/{reviewId} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && validPlanReview(reviewId);
     }
 
     match /posts/{postId} {

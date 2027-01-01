@@ -56,6 +56,10 @@ export const SPECIAL_DAY_KIND = ["birthday", "anniversary", "other"] as const;
 // Auto = সিস্টেম অনুযায়ী light/dark (Arch §১১)
 export const THEME = ["auto", "light", "sepia", "warm", "dark", "amoled"] as const;
 
+/** পরিকল্পনা পাতার ছয়টি স্থায়ী ভাগ; নিজের ভাগের id আলাদা (`plans/{year}.customSections`) */
+export const PLAN_SECTION = ["book", "travel", "writing", "learning", "welfare", "personal"] as const;
+export const PLAN_STATUS = ["pending", "doing", "done", "paused", "dropped"] as const;
+
 export const PostStatus = z.enum(POST_STATUS);
 export const PostVisibility = z.enum(POST_VISIBILITY);
 export const ContentType = z.enum(CONTENT_TYPE);
@@ -74,6 +78,7 @@ export const BookStatus = z.enum(BOOK_STATUS);
 export const BookVisibility = z.enum(BOOK_VISIBILITY);
 export const TripStatus = z.enum(TRIP_STATUS);
 export const SpecialDayKind = z.enum(SPECIAL_DAY_KIND);
+export const PlanStatus = z.enum(PLAN_STATUS);
 
 /** RSS: পূর্ণ লেখা না সারাংশ (P4b-২) — শুধু siteSettings-এ; Firestore rules-এ নেই */
 export const FEED_MODE = ["full", "excerpt"] as const;
@@ -104,6 +109,7 @@ export type BookStatus = z.infer<typeof BookStatus>;
 export type BookVisibility = z.infer<typeof BookVisibility>;
 export type TripStatus = z.infer<typeof TripStatus>;
 export type SpecialDayKind = z.infer<typeof SpecialDayKind>;
+export type PlanStatus = z.infer<typeof PlanStatus>;
 export type FeedMode = z.infer<typeof FeedMode>;
 export type RevisionTargetType = z.infer<typeof RevisionTargetType>;
 export type RevisionTrigger = z.infer<typeof RevisionTrigger>;

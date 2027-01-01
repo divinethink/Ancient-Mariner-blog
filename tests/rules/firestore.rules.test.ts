@@ -634,3 +634,42 @@ describe("specialDays (দিনলিপি-চ)", () => {
     await assertFails(getDocs(collection(other(), "specialDays")));
   });
 });
+
+// পরিকল্পনা পাতা: plans / planItems / planReviews — শুধু owner
+describe("পরিকল্পনা পাতা", () => {
+  const plan = (o: Record<string, unknown> = {}) => ({ year: 2027, ownerUid: OWNER, ...o });
+  const item = (o: Record<string, unknown> = {}) => ({ year: 2027, section: "writing", title: "১২টি লেখা", status: "pending", starred: false, ownerUid: OWNER, ...o });
+  const review = (o: Record<string, unknown> = {}) => ({ year: 2027, quarter: 1, good: "", blocked: "", next: "", ownerUid: OWNER, ...o });
+
+  it("plans: owner পারে; ভুল id/সীমা ও অন্যরা পারে না", async () => {
+    await assertSucceeds(setDoc(doc(owner(), "plans", "2027"), plan({ bookTarget: 24, customSections: [{ id: "abc", name: "অর্থ" }] })));
+    await assertSucceeds(updateDoc(doc(owner(), "plans", "2027"), { tripTarget: 0 }));
+    await assertFails(setDoc(doc(owner(), "plans", "2028"), plan()));
+    await assertFails(updateDoc(doc(owner(), "plans", "2027"), { bookTarget: 1000 }));
+    await assertFails(setDoc(doc(other(), "plans", "2027"), plan()));
+    await assertFails(getDoc(doc(anon(), "plans", "2027")));
+  });
+
+  it("planItems: owner পারে; অবৈধ মান ও অন্যরা পারে না", async () => {
+    await assertSucceeds(setDoc(doc(owner(), "planItems", "i1"), item()));
+    await assertSucceeds(setDoc(doc(owner(), "planItems", "i2"), item({ title: "", section: "book", bookId: "b1" })));
+    await assertSucceeds(updateDoc(doc(owner(), "planItems", "i1"), { status: "done", quarter: 2, targetCount: 12, doneCount: 3 }));
+    await assertFails(setDoc(doc(owner(), "planItems", "x"), item({ title: "" })));
+    await assertFails(setDoc(doc(owner(), "planItems", "x"), item({ bookId: "b1", tripId: "t1" })));
+    await assertFails(setDoc(doc(owner(), "planItems", "x"), item({ status: "maybe" })));
+    await assertFails(setDoc(doc(owner(), "planItems", "x"), item({ quarter: 5 })));
+    await assertFails(setDoc(doc(owner(), "planItems", "x"), item({ targetCount: 0 })));
+    await assertFails(setDoc(doc(owner(), "planItems", "x"), item({ ownerUid: "someoneElse123456" })));
+    await assertFails(setDoc(doc(other(), "planItems", "x"), item()));
+    await assertFails(getDocs(collection(other(), "planItems")));
+    await assertSucceeds(getDocs(query(collection(owner(), "planItems"), where("year", "==", 2027))));
+    await assertSucceeds(deleteDoc(doc(owner(), "planItems", "i1")));
+  });
+
+  it("planReviews: id ও বছর-ত্রৈমাসিক মিলতে হবে; অন্যরা পারে না", async () => {
+    await assertSucceeds(setDoc(doc(owner(), "planReviews", "2027-q1"), review()));
+    await assertFails(setDoc(doc(owner(), "planReviews", "2027-q2"), review()));
+    await assertFails(setDoc(doc(owner(), "planReviews", "2027-q5"), review({ quarter: 5 })));
+    await assertFails(getDoc(doc(anon(), "planReviews", "2027-q1")));
+  });
+});
