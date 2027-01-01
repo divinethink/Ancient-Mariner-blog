@@ -22,6 +22,8 @@ type Props = {
   item?: PlanItemWithId;
   sections: SectionInfo[];
   defaultSection: string;
+  /** পাতায় বাছা ত্রৈমাসিক; null = মোট */
+  defaultQuarter: Quarter | null;
   books: readonly BookWithId[];
   trips: readonly TripWithId[];
   /** এই বছরে আগেই সংযুক্ত বই/ভ্রমণ */
@@ -39,7 +41,7 @@ function parseCount(text: string, min: number): number | null | undefined {
 }
 
 /** লক্ষ্য যোগ ও সম্পাদনার শিট। নতুন লক্ষ্যের id আগে বানানো — দুবার চাপলেও একটাই */
-export function ItemSheet({ year, item, sections, defaultSection, books, trips, taken, onClose, onSaved }: Props) {
+export function ItemSheet({ year, item, sections, defaultSection, defaultQuarter, books, trips, taken, onClose, onSaved }: Props) {
   const t = bn.plan;
   const [id] = useState(() => item?.id ?? newId());
   const [section, setSection] = useState(item?.section ?? defaultSection);
@@ -47,7 +49,7 @@ export function ItemSheet({ year, item, sections, defaultSection, books, trips, 
   const [why, setWhy] = useState(item?.why ?? "");
   const [nextStep, setNextStep] = useState(item?.nextStep ?? "");
   const [note, setNote] = useState(item?.note ?? "");
-  const [quarter, setQuarter] = useState<Quarter | null>(item?.quarter ?? null);
+  const [quarter, setQuarter] = useState<Quarter | null>(item ? (item.quarter ?? null) : defaultQuarter);
   const [target, setTarget] = useState(item?.targetCount ? num(item.targetCount) : "");
   const [done, setDone] = useState(item?.doneCount ? num(item.doneCount) : "");
   const [busy, setBusy] = useState(false);

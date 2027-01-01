@@ -111,7 +111,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const sections = sectionList(custom, items);
   const current = sections.find((s) => s.id === section) ?? sections[0];
   const inSection = items.filter((i) => i.section === current.id);
-  const shown = inSection.filter((i) => quarter === null || i.quarter === undefined || i.quarter === quarter);
+  const shown = inSection.filter((i) => quarter === null || i.quarter === quarter);
   const targets = {
     book: yearTarget(year, ready?.plan?.bookTarget, ready?.legacy.book),
     travel: yearTarget(year, ready?.plan?.tripTarget, ready?.legacy.trip),
@@ -445,7 +445,12 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             </>
           )}
 
-          <h2 className="mb-2 mt-6 font-serif text-xl font-bold">{t.sectionsTitle}</h2>
+          <div className="mb-2 mt-6 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-serif text-xl font-bold">{t.sectionsTitle}</h2>
+            <button type="button" onClick={() => setSheet({})} className="ml-auto min-h-11 rounded-full bg-btn-bg px-4 text-sm font-semibold text-btn-tx">
+              {t.add}
+            </button>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             {sections.map((s) => {
               const c = tally(items.filter((i) => i.section === s.id), targetsIn(s.id));
@@ -541,13 +546,8 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             <EmptyState icon="check" text={inSection.length > 0 ? t.emptyQuarter : t.emptySection} />
           )}
 
-          {(items.length > 0 || yearTally.total > 0) && (
-            <button type="button" onClick={() => setSheet({})} className={`${primary} mt-4`}>
-              {t.add}
-            </button>
-          )}
-
-          {year < PLAN_YEAR_MAX && unfinished.length > 0 && (
+          {/* চলতি বছরে অক্টোবর থেকে, পুরনো বছরে সব সময় */}
+          {year < PLAN_YEAR_MAX && unfinished.length > 0 && (year < thisYear || (year === thisYear && quarterOf(today) === 4)) && (
             <button type="button" onClick={() => setCarrying(true)} className={`${chip} mt-3 w-full text-accent-text`}>
               {t.carry.open(num(year + 1))}
             </button>
@@ -618,6 +618,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
           item={sheet.item}
           sections={sections}
           defaultSection={current.id}
+          defaultQuarter={quarter}
           books={books}
           trips={trips}
           taken={new Set(items.flatMap((i) => [i.bookId, i.tripId].filter((x): x is string => x !== undefined)))}

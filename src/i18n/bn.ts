@@ -1642,7 +1642,7 @@ export const bn = {
       title: "ত্রৈমাসিক পর্যালোচনা",
       open: (quarter: string) => `${quarter} ত্রৈমাসিকের পর্যালোচনা`,
       pendingTitle: "বাকি কাজগুলো",
-      nothingPending: "এই ত্রৈমাসিকের কোনো কাজ বাকি নেই।",
+      nothingPending: "এই ত্রৈমাসিকে রাখা কোনো কাজ বাকি নেই।",
       choice: { quarter: "পরের ত্রৈমাসিক", year: "পরের বছর", drop: "বাদ" },
       carried: (year: string) => `${year} সালের পরিকল্পনায় আছে`,
       save: "রিপোর্ট সেভ করুন",
