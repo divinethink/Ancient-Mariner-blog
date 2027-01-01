@@ -35,6 +35,7 @@ const NOTEBOOK_PAGES = [
   "/dashboard/ideas",
   "/dashboard/inbox",
   "/dashboard/days",
+  "/dashboard/plan",
 ];
 
 /** <1024px: bottom-nav (৫ আইটেম: লাইব্রেরি, খাতা, ＋, দিনলিপি, মেনু) / উপরের সারি; editor-এ লুকানো (শুধু লেখা) */

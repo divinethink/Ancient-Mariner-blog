@@ -61,3 +61,24 @@ export const yearTarget = (year: number, planValue: number | undefined, legacy: 
 /** নতুন ★ দেওয়া যাবে কিনা (বাদ-দেওয়া লক্ষ্য জায়গা নেয় না) */
 export const canStar = (items: readonly { starred: boolean; status: PlanStatus }[]): boolean =>
   items.filter((i) => i.starred && i.status !== "dropped").length < PLAN_STAR_MAX;
+
+type SourceBook = { id: string; title: string; status: BookStatus };
+type SourceTrip = { id: string; place: string; status: TripStatus };
+type Linkable = { title: string; status: PlanStatus; bookId?: string | undefined; tripId?: string | undefined };
+
+/** সংযুক্ত লক্ষ্যে নাম ও অবস্থা আসল ডক থেকে; ডক না থাকলে `missing` */
+export function resolveItem<T extends Linkable>(item: T, books: readonly SourceBook[], trips: readonly SourceTrip[]) {
+  if (item.bookId) {
+    const book = books.find((b) => b.id === item.bookId);
+    return book
+      ? { ...item, title: book.title, status: effectiveStatus(item.status, { book: book.status }), missing: false }
+      : { ...item, missing: true };
+  }
+  if (item.tripId) {
+    const trip = trips.find((t) => t.id === item.tripId);
+    return trip
+      ? { ...item, title: trip.place, status: effectiveStatus(item.status, { trip: trip.status }), missing: false }
+      : { ...item, missing: true };
+  }
+  return { ...item, missing: false };
+}

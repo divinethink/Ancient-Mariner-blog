@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStar, effectiveStatus, itemFraction, planPercent, quarterOf, reviewId, targetFraction, yearTarget } from "./plan";
+import { canStar, resolveItem, effectiveStatus, itemFraction, planPercent, quarterOf, reviewId, targetFraction, yearTarget } from "./plan";
 
 describe("plan হিসাব", () => {
   it("ত্রৈমাসিক ও পর্যালোচনার id", () => {
@@ -37,5 +37,14 @@ describe("plan হিসাব", () => {
     expect(canStar([s, s])).toBe(true);
     expect(canStar([s, s, s])).toBe(false);
     expect(canStar([s, s, { ...s, status: "dropped" }])).toBe(true);
+  });
+});
+
+describe("resolveItem", () => {
+  it("নাম ও অবস্থা আসল ডক থেকে; মুছে গেলে missing", () => {
+    const item = { title: "", status: "pending" as const, bookId: "b1" };
+    const r = resolveItem(item, [{ id: "b1", title: "বই", status: "finished" }], []);
+    expect([r.title, r.status, r.missing]).toEqual(["বই", "done", false]);
+    expect(resolveItem(item, [], []).missing).toBe(true);
   });
 });

@@ -357,6 +357,10 @@ export function AddProvider({ children }: { children: ReactNode }) {
 
             {mode === "notebook" ? (
               <div className="space-y-2">
+                <Link href="/dashboard/plan" onClick={() => setMode("closed")} className={row}>
+                  <span aria-hidden>🎯</span>
+                  {bn.plan.title}
+                </Link>
                 <Link href="/dashboard/learned" onClick={() => setMode("closed")} className={row}>
                   <span aria-hidden>💡</span>
                   {bn.learned.title}

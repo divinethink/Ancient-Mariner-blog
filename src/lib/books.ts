@@ -1,3 +1,4 @@
+import type { BookStatus } from "./enums";
 // পড়ার তাক (দিনলিপি-ঘ): pure (SDK/UI-মুক্ত)। বই = পড়ব/পড়ছি/শেষ; তারিখ শুধু দিন-key ("YYYY-MM-DD", সাইট-timezone — Dev Rule ১৫)।
 export const BOOK_TITLE_MAX = 150;
 export const BOOK_AUTHOR_MAX = 100;
@@ -154,3 +155,16 @@ export function shownShelf<T>(groups: { reading: T[]; finished: T[]; wishlist: T
     wishlist: show.wishlist ? groups.wishlist : [],
   };
 }
+
+type Markable = { status: BookStatus; startDay?: string | undefined; endDay?: string | undefined; upNext?: number | undefined };
+
+/** অবস্থা বদলের সাথে তারিখ ও 'এরপর পড়ব' সারি (তাক ও পরিকল্পনা পাতা দুটোতেই একই) */
+export const bookStatusPatch = (b: Markable, status: BookStatus, today: string) => ({
+  status,
+  ...(status === "reading" && !b.startDay ? { startDay: today } : {}),
+  ...(status === "finished" ? { endDay: today } : {}),
+  ...(status !== "wishlist" && b.upNext !== undefined ? { upNext: null } : {}),
+});
+
+/** টিক ফিরিয়ে নিতে আগের মান */
+export const bookBackPatch = (b: Markable) => ({ status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null });

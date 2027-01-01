@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getSiteSettingsRepo } from "@/data/siteSettingsRepo.wire";
+import { loadYearGoal, saveYearGoal } from "@/data/yearGoal";
 import { bn } from "@/i18n/bn";
 import { parseGoal } from "@/lib/books";
 import { bnNum, field, pill, primaryPill } from "../shelf/shared";
@@ -17,14 +17,13 @@ export function TripGoal({ year, done }: { year: number; done: number }) {
 
   useEffect(() => {
     let dead = false;
-    getSiteSettingsRepo()
-      .then((r) => r.get())
-      .then((s) => !dead && setGoal(s.travelGoal ?? 0))
+    loadYearGoal(year, "trip")
+      .then((n) => !dead && setGoal(n))
       .catch(() => {});
     return () => {
       dead = true;
     };
-  }, []);
+  }, [year]);
 
   async function save() {
     if (busy) return;
@@ -32,7 +31,7 @@ export function TripGoal({ year, done }: { year: number; done: number }) {
     if (n === null) return setError(bn.trips.goalInvalid);
     setBusy(true);
     try {
-      await (await getSiteSettingsRepo()).setTravelGoal(n);
+      await saveYearGoal(year, "trip", n);
       setGoal(n);
       setEditing(false);
     } catch {

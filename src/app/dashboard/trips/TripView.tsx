@@ -10,15 +10,13 @@ import { StatusCards, type StatusCardOption } from "@/components/ui/StatusCards"
 import type { TripWithId } from "@/data/tripRepo";
 import { getTripRepo } from "@/data/tripRepo.wire";
 import { getPostRepo } from "@/data/postRepo.wire";
-import { getPublicTravelRepo } from "@/data/publicTravel.wire";
-import { triggerSiteRebuild } from "@/data/rebuildClient";
+import { syncPublicTravel } from "@/data/publicSync";
 import { bn } from "@/i18n/bn";
 import { dayKey } from "@/lib/datetime";
 import { DIVISIONS, districtName, districtSets, inDivision, type Division } from "@/lib/districts";
 import { EMPTY_BODY } from "@/lib/editorDoc";
 import type { TripStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
-import { TRAVEL_KEYS, buildPublicTravel, sameTravel } from "@/lib/publicTravel";
 import { TRIP_NOTE_MAX, TRIP_PLACE_MAX, beenInYear, formatTaka, matchesTrip, parseCost, groupByYear, sortBeen, sortPlanned, totalCost, visitDay } from "@/lib/trips";
 import { Stars, StarInput } from "../shelf/Stars";
 import { ConfirmButton } from "../ConfirmButton";
@@ -76,19 +74,9 @@ export function TripView() {
   // পাবলিক পাতা চালু থাকলে জেলা বদলানোর পর তার কপি মিলিয়ে নেওয়া (বদল না থাকলে কিছু লেখা হয় না)
   useEffect(() => {
     if (!items || failed) return;
-    void (async () => {
-      try {
-        const repo = await getPublicTravelRepo();
-        const current = await repo.get();
-        if (!TRAVEL_KEYS.some((k) => current.sections[k])) return;
-        const next = buildPublicTravel(items, current.sections);
-        if (sameTravel(current, next)) return;
-        await repo.set(next);
-        setPublicFailed(!(await triggerSiteRebuild()));
-      } catch {
-        setPublicFailed(true);
-      }
-    })();
+    void syncPublicTravel(items).then((r) => {
+      if (r !== "same") setPublicFailed(r === "failed");
+    });
   }, [items, failed]);
 
   const reload = () => setVersion((v) => v + 1);

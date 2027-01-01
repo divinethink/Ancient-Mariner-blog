@@ -5,9 +5,9 @@ import type { BookPatch, BookWithId } from "@/data/bookRepo";
 import { getBookRepo } from "@/data/bookRepo.wire";
 import { prefs } from "@/data/localStore";
 import { triggerSiteRebuild } from "@/data/rebuildClient";
-import { getSiteSettingsRepo } from "@/data/siteSettingsRepo.wire";
+import { loadYearGoal, saveYearGoal } from "@/data/yearGoal";
 import { bn } from "@/i18n/bn";
-import { UP_NEXT_MAX, categoryStats, countByStatus, finishedInYear, matchesBook, sortBooks, sortFinished, upNextQueue, type BookSort } from "@/lib/books";
+import { UP_NEXT_MAX, bookBackPatch, bookStatusPatch, categoryStats, countByStatus, finishedInYear, matchesBook, sortBooks, sortFinished, upNextQueue, type BookSort } from "@/lib/books";
 import { dayKey } from "@/lib/datetime";
 import type { BookStatus } from "@/lib/enums";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -97,14 +97,13 @@ export function ShelfView() {
 
   useEffect(() => {
     let dead = false;
-    getSiteSettingsRepo()
-      .then((r) => r.get())
-      .then((s) => !dead && setGoal(s.readingGoal ?? 0))
+    loadYearGoal(Number(today.slice(0, 4)), "book")
+      .then((n) => !dead && setGoal(n))
       .catch(() => {}); // লক্ষ্য না এলে শুধু ওই অংশটা লুকানো থাকে
     return () => {
       dead = true;
     };
-  }, []);
+  }, [today]);
 
   useEffect(() => {
     if (!undo) return;
@@ -174,16 +173,11 @@ export function ShelfView() {
   }
   const save = (b: BookWithId) => (patch: BookPatch) => run(() => write(b.id, patch));
 
-  const statusPatch = (b: BookWithId, s: BookStatus): BookPatch => ({
-    status: s,
-    ...(s === "reading" && !b.startDay ? { startDay: today } : {}),
-    ...(s === "finished" ? { endDay: today } : {}),
-    ...(s !== "wishlist" && b.upNext !== undefined ? { upNext: null } : {}),
-  });
+  const statusPatch = (b: BookWithId, s: BookStatus): BookPatch => bookStatusPatch(b, s, today);
 
   /** শেষ-করা: সেভ হলে রেটিং-শিট খোলে ('ফিরিয়ে নিন' সেখানেই) */
   async function finish(b: BookWithId) {
-    const back: BookPatch = { status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null };
+    const back: BookPatch = bookBackPatch(b);
     if (!(await save(b)(statusPatch(b, "finished")))) return;
     setUndo(null);
     setSheet({ kind: "review", id: b.id, undo: back });
@@ -193,7 +187,7 @@ export function ShelfView() {
 
   /** আগে পড়া বই: 'শেষ', কিন্তু কোনো তারিখ নয় (বছরের হিসাবে ধরে না) */
   async function readBefore(b: BookWithId) {
-    const back: BookPatch = { status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null };
+    const back: BookPatch = bookBackPatch(b);
     if (!(await save(b)({ status: "finished", endDay: null, upNext: null }))) return;
     setSheet(null);
     setUndo({ id: b.id, text: bn.shelf.markedReadBefore(b.title), patch: back });
@@ -202,7 +196,7 @@ export function ShelfView() {
   async function tick(b: BookWithId) {
     if (b.status !== "finished") return finish(b);
     const ok = await save(b)({ status: "wishlist", endDay: null });
-    if (ok) setUndo({ id: b.id, text: bn.shelf.unticked(b.title), patch: { status: b.status, endDay: b.endDay ?? null, upNext: b.upNext ?? null } });
+    if (ok) setUndo({ id: b.id, text: bn.shelf.unticked(b.title), patch: bookBackPatch(b) });
   }
 
   /** রেটিং/মন্তব্য পাবলিক পাতায় দেখায় না, তাই সাইট হালনাগাদ লাগে না */
@@ -214,7 +208,7 @@ export function ShelfView() {
 
   const saveGoal = (n: number) =>
     run(async () => {
-      await (await getSiteSettingsRepo()).setReadingGoal(n);
+      await saveYearGoal(year, "book", n);
       setGoal(n);
       return false;
     });

@@ -25,6 +25,8 @@ export const PlanLineSchema = z.string().trim().max(PLAN_LINE_MAX);
 export const PlanNoteSchema = z.string().trim().max(PLAN_NOTE_MAX);
 export const PlanSectionSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
 export const PlanRefSchema = z.string().regex(/^[A-Za-z0-9]{1,40}$/);
+/** বই/ভ্রমণের ডক-id; মানচিত্র থেকে যোগ হওয়া ভ্রমণে '-' থাকে (`district-coxs-bazar`) */
+export const PlanSourceIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,60}$/);
 export const PlanTargetCountSchema = z.number().int().min(1).max(PLAN_COUNT_MAX);
 export const PlanDoneCountSchema = z.number().int().min(0).max(PLAN_COUNT_MAX);
 export const PlanCustomSectionsSchema = z
@@ -60,8 +62,8 @@ export const PlanItemSchema = z.object({
   status: PlanStatus.catch("pending"),
   targetCount: PlanTargetCountSchema.optional().catch(undefined),
   doneCount: PlanDoneCountSchema.optional().catch(undefined),
-  bookId: PlanRefSchema.optional().catch(undefined),
-  tripId: PlanRefSchema.optional().catch(undefined),
+  bookId: PlanSourceIdSchema.optional().catch(undefined),
+  tripId: PlanSourceIdSchema.optional().catch(undefined),
   /** আগের বছরের কোন লক্ষ্য থেকে আনা */
   carriedFrom: PlanRefSchema.optional().catch(undefined),
   ...meta,
@@ -98,8 +100,8 @@ export const CreatePlanItemSchema = z
     note: PlanNoteSchema.optional(),
     quarter: PlanQuarterSchema.optional(),
     targetCount: PlanTargetCountSchema.optional(),
-    bookId: PlanRefSchema.optional(),
-    tripId: PlanRefSchema.optional(),
+    bookId: PlanSourceIdSchema.optional(),
+    tripId: PlanSourceIdSchema.optional(),
     carriedFrom: PlanRefSchema.optional(),
   })
   .refine((i) => !(i.bookId && i.tripId), "বই ও ভ্রমণ একসাথে নয়")
