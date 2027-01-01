@@ -58,6 +58,10 @@ export const THEME = ["auto", "light", "sepia", "warm", "dark", "amoled"] as con
 
 /** পরিকল্পনা পাতার ছয়টি স্থায়ী ভাগ; নিজের ভাগের id আলাদা (`plans/{year}.customSections`) */
 export const PLAN_SECTION = ["book", "travel", "writing", "learning", "welfare", "personal"] as const;
+/** নাম বদলানো যায় (বই ও ভ্রমণ তাক/ভ্রমণ পাতার সাথে যুক্ত, তাই স্থির) */
+export const PLAN_RENAMABLE = ["writing", "learning", "welfare", "personal"] as const;
+/** লুকানো যায়; `personal` থাকে, কারণ সরানো লক্ষ্য সেখানে যায় */
+export const PLAN_HIDEABLE = ["writing", "learning", "welfare"] as const;
 export const PLAN_STATUS = ["pending", "doing", "done", "paused", "dropped"] as const;
 
 export const PostStatus = z.enum(POST_STATUS);

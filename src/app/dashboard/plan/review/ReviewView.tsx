@@ -72,7 +72,7 @@ export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }
           const fraction = targetFraction(done, target);
           return fraction === null ? [] : [{ id: `target-${section}`, section, title: t.targetGoal[section](num(done), num(target)), fraction }];
         });
-        const live = buildReport(sectionList(custom, rows), [
+        const live = buildReport(sectionList(custom, rows, plan), [
           ...targets,
           ...rows.map((i) => ({
             id: i.id,

@@ -4,6 +4,8 @@ import {
   CreatePlanItemSchema,
   PLAN_SCHEMA_VERSION,
   PlanCustomSectionsSchema,
+  PlanHiddenSectionsSchema,
+  PlanSectionNamesSchema,
   PlanDoneCountSchema,
   PlanItemNotFoundError,
   PlanLineSchema,
@@ -26,6 +28,7 @@ import {
   type PlanRepo,
   type PlanReview,
   type PlanReviewInput,
+  type PlanSectionPrefs,
 } from "@/data/planRepo";
 import { PlanStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
@@ -53,6 +56,13 @@ export function createPlanRepoClient(db: Firestore, ownerUid: string): PlanRepo 
 
   const setCustomSections = (year: number, sections: Plan["customSections"]) =>
     writePlan(year, { customSections: PlanCustomSectionsSchema.parse(sections) });
+
+  const setSectionPrefs = (year: number, prefs: PlanSectionPrefs) =>
+    writePlan(year, {
+      // Firestore undefined নেয় না
+      sectionNames: JSON.parse(JSON.stringify(PlanSectionNamesSchema.parse(prefs.sectionNames))) as object,
+      hiddenSections: PlanHiddenSectionsSchema.parse(prefs.hiddenSections),
+    });
 
   async function getItem(id: string): Promise<PlanItemWithId | null> {
     const snap = await getDoc(itemRef(id));
@@ -136,5 +146,5 @@ export function createPlanRepoClient(db: Firestore, ownerUid: string): PlanRepo 
     else if (!snap.data().report) await updateDoc(ref, { ...fields, updatedAt: serverTimestamp() });
   }
 
-  return { getPlan, setTarget, setCustomSections, listItems, createItem, updateItem, deleteItem, listReviews, saveReview };
+  return { getPlan, setTarget, setCustomSections, setSectionPrefs, listItems, createItem, updateItem, deleteItem, listReviews, saveReview };
 }

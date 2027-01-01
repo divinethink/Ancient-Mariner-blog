@@ -34,6 +34,9 @@ const PATHS = {
   close: "M6 6l12 12M18 6L6 18",
   edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   calendar: "M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 4v4M16 4v4",
+  pin: "M12 21s6-5.4 6-11a6 6 0 0 0-12 0c0 5.6 6 11 6 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+  cap: "M3 9l9-5 9 5-9 5zM7 11.5V16c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4.5M21 9v5",
+  heart: "M12 20s-7.5-4.5-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.5 10c0 5.5-7.5 10-7.5 10z",
 } as const;
 
 export type IconName = keyof typeof PATHS;

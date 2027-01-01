@@ -90,7 +90,19 @@ service cloud.firestore {
           && (!('tripTarget' in request.resource.data)
               || (request.resource.data.tripTarget is int && request.resource.data.tripTarget >= 0 && request.resource.data.tripTarget <= 999))
           && request.resource.data.get('customSections', []) is list
-          && request.resource.data.get('customSections', []).size() <= 12;
+          && request.resource.data.get('customSections', []).size() <= 12
+          && request.resource.data.get('hiddenSections', []) is list
+          && request.resource.data.get('hiddenSections', []).hasOnly(__PLAN_HIDEABLE__)
+          && request.resource.data.get('sectionNames', {}) is map
+          && request.resource.data.get('sectionNames', {}).keys().hasOnly(__PLAN_RENAMABLE__)
+          && validSectionName('writing') && validSectionName('learning')
+          && validSectionName('welfare') && validSectionName('personal');
+    }
+    function validSectionName(id) {
+      return !(id in request.resource.data.get('sectionNames', {}))
+          || (request.resource.data.sectionNames[id] is string
+              && request.resource.data.sectionNames[id].size() >= 1
+              && request.resource.data.sectionNames[id].size() <= 40);
     }
     function validPlanItem() {
       return request.resource.data.ownerUid == '__OWNER_UID__'

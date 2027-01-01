@@ -1,7 +1,7 @@
 // planRepo = interface + Zod boundary; adapter: planRepo.client.ts (পথ ক, owner-CSR)। পরিকল্পনা পাতা: শুধু owner, পাবলিক read নেই।
 import { z } from "zod";
 import { normalizeRaw } from "@/data/postRepo";
-import { PlanStatus } from "@/lib/enums";
+import { PLAN_HIDEABLE, PLAN_RENAMABLE, PlanStatus } from "@/lib/enums";
 import {
   PLAN_COUNT_MAX,
   PLAN_CUSTOM_MAX,
@@ -33,6 +33,12 @@ export const PlanCustomSectionsSchema = z
   .array(z.object({ id: PlanSectionSchema, name: z.string().trim().min(1).max(PLAN_SECTION_NAME_MAX) }))
   .max(PLAN_CUSTOM_MAX);
 
+const sectionName = z.string().trim().min(1).max(PLAN_SECTION_NAME_MAX).optional();
+/** স্থায়ী খাতের নিজের দেওয়া নাম */
+export const PlanSectionNamesSchema = z.object(Object.fromEntries(PLAN_RENAMABLE.map((id) => [id, sectionName])) as Record<(typeof PLAN_RENAMABLE)[number], typeof sectionName>);
+export const PlanHiddenSectionsSchema = z.array(z.enum(PLAN_HIDEABLE));
+export type PlanSectionPrefs = { sectionNames: z.infer<typeof PlanSectionNamesSchema>; hiddenSections: z.infer<typeof PlanHiddenSectionsSchema> };
+
 const meta = {
   ownerUid: z.string().min(1),
   createdAt: z.date(),
@@ -45,6 +51,8 @@ export const PlanSchema = z.object({
   bookTarget: PlanTargetSchema.optional().catch(undefined),
   tripTarget: PlanTargetSchema.optional().catch(undefined),
   customSections: PlanCustomSectionsSchema.default([]).catch([]),
+  sectionNames: PlanSectionNamesSchema.default({}).catch({}),
+  hiddenSections: PlanHiddenSectionsSchema.default([]).catch([]),
   ...meta,
 });
 export type Plan = z.infer<typeof PlanSchema>;
@@ -159,6 +167,8 @@ export interface PlanRepo {
   /** ০ = লক্ষ্য নেই */
   setTarget(year: number, kind: "book" | "trip", target: number): Promise<void>;
   setCustomSections(year: number, sections: Plan["customSections"]): Promise<void>;
+  /** দুটি ঘরই পুরোটা বদলায় */
+  setSectionPrefs(year: number, prefs: PlanSectionPrefs): Promise<void>;
   /** বছরের সব লক্ষ্য, যোগ করার ক্রমে; সর্বোচ্চ ৫০০ */
   listItems(year: number): Promise<PlanItemWithId[]>;
   createItem(input: CreatePlanItemInput): Promise<PlanItemWithId>;

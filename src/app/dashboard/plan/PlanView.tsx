@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName } from "@/components/icons";
 import { AddToggle } from "@/components/ui/AddToggle";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { BookPatch, BookWithId } from "@/data/bookRepo";
@@ -18,7 +18,7 @@ import { loadLegacyGoal, saveYearGoal } from "@/data/yearGoal";
 import { bn } from "@/i18n/bn";
 import { bookBackPatch, bookStatusPatch, finishedInYear } from "@/lib/books";
 import { dayKey } from "@/lib/datetime";
-import { PLAN_STATUS, PlanStatus } from "@/lib/enums";
+import { PLAN_HIDEABLE, PLAN_RENAMABLE, PLAN_STATUS, PlanStatus } from "@/lib/enums";
 import { newId } from "@/lib/id";
 import {
   PLAN_CUSTOM_MAX,
@@ -73,6 +73,8 @@ const toggled = (set: ReadonlySet<string>, id: string) => {
   return next;
 };
 
+const SECTION_ICON: Record<string, IconName> = { book: "projects", travel: "pin", writing: "edit", learning: "cap", welfare: "heart", personal: "organize" };
+
 /** পরিকল্পনা পাতা — শুধু owner */
 export function PlanView({ title, initialYear }: { title: string; initialYear?: number | undefined }) {
   const t = bn.plan;
@@ -89,6 +91,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   /** নামে চেপে গুটিয়ে রাখা খাত */
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,7 +127,11 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
   const trips = ready?.trips ?? [];
   const items: Row[] = (ready?.items ?? []).map((i) => resolveItem(i, books, trips));
   const custom = ready?.plan?.customSections ?? [];
-  const sections = sectionList(custom, items);
+  const prefsNow = { sectionNames: ready?.plan?.sectionNames ?? {}, hiddenSections: ready?.plan?.hiddenSections ?? [] };
+  const sections = sectionList(custom, items, prefsNow);
+  /** লুকানো খাত, যেগুলো ফিরিয়ে আনা যায় */
+  const hiddenSections = PLAN_HIDEABLE.filter((id) => !sections.some((s) => s.id === id));
+  const otherName = prefsNow.sectionNames.personal || t.sections.personal;
   const targets = {
     book: yearTarget(year, ready?.plan?.bookTarget, ready?.legacy.book),
     travel: yearTarget(year, ready?.plan?.tripTarget, ready?.legacy.trip),
@@ -153,6 +160,7 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     setCarrying(false);
     setExpanded(new Set());
     setClosed(new Set());
+    setRenaming(null);
     setError("");
     setNote("");
     setFailed(false);
@@ -235,12 +243,40 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     });
   }
 
+  function renameSection(s: SectionInfo) {
+    const name = (renaming?.name ?? "").trim();
+    const fixed = PLAN_RENAMABLE.find((x) => x === s.id);
+    if (name === "" && !fixed) return;
+    void act(async () => {
+      const repo = await getPlanRepo();
+      if (s.custom) await repo.setCustomSections(year, custom.map((c) => (c.id === s.id ? { ...c, name } : c)));
+      // খালি বা আসল নাম দিলে আগের নামে ফেরে
+      else if (fixed) await repo.setSectionPrefs(year, { ...prefsNow, sectionNames: { ...prefsNow.sectionNames, [fixed]: name === t.sections[fixed] ? undefined : name || undefined } });
+      setRenaming(null);
+    });
+  }
+
+  /** আগে লক্ষ্য "অন্যান্য"-তে সরে, তারপর খাত যায় — মাঝপথে থামলেও কিছু হারায় না */
+  function removeSection(s: SectionInfo) {
+    setMenuFor(null);
+    void act(async () => {
+      const repo = await getPlanRepo();
+      for (const i of await repo.listItems(year)) if (i.section === s.id) await repo.updateItem(i.id, { section: "personal" });
+      const fixed = PLAN_HIDEABLE.find((x) => x === s.id);
+      if (s.custom) await repo.setCustomSections(year, custom.filter((c) => c.id !== s.id));
+      else if (fixed) await repo.setSectionPrefs(year, { ...prefsNow, hiddenSections: [...new Set([...prefsNow.hiddenSections, fixed])] });
+    }, t.removeFailed);
+  }
+
+  const restoreSection = (id: string) =>
+    void act(async () => (await getPlanRepo()).setSectionPrefs(year, { ...prefsNow, hiddenSections: prefsNow.hiddenSections.filter((x) => x !== id) }));
+
   function tickBox(i: Row, name: string) {
     const book = books.find((b) => b.id === i.bookId);
     const trip = trips.find((x) => x.id === i.tripId);
     const checked = i.status === "done";
     return (
-      <label className="flex size-11 shrink-0 items-center justify-center">
+      <label className="relative flex size-11 shrink-0 items-center justify-center">
         <input
           type="checkbox"
           aria-label={t.tick(name)}
@@ -251,8 +287,9 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             if (trip) return checked ? setMenuFor(`untick:${i.id}`) : setBeenFor(trip.id);
             setStatus(i, checked ? ((i.doneCount ?? 0) > 0 ? "doing" : "pending") : "done");
           }}
-          className="size-6 accent-[var(--btn-bg)]"
+          className="peer size-5 cursor-pointer appearance-none rounded-full border-[1.5px] border-accent-text/60 bg-bg shadow-sm transition hover:border-accent-text checked:border-btn-bg checked:bg-btn-bg checked:ring-4 checked:ring-btn-bg/15 active:scale-90 disabled:cursor-default disabled:opacity-40"
         />
+        <Icon name="check" size={12} strokeWidth={3.5} className="pointer-events-none absolute text-btn-tx opacity-0 peer-checked:opacity-100" />
       </label>
     );
   }
@@ -376,7 +413,10 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     const c = tally(mine, targetsIn(s.id));
     const kind = s.id === "book" || s.id === "travel" ? s.id : null;
     const headingId = `plan-section-${s.id}`;
-    const collapsible = kind !== null || mine.length > 0 || s.custom;
+    const collapsible = kind !== null || mine.length > 0;
+    const manageable = kind === null && (s.custom || PLAN_RENAMABLE.some((x) => x === s.id));
+    const removable = s.custom || PLAN_HIDEABLE.some((x) => x === s.id);
+    const inYear = mine.length;
     const isClosed = collapsible && closed.has(s.id);
     const count = c.total === 0 && mine.length === 0 ? t.sectionNone : t.sectionCount(num(c.done), num(c.total));
     const title = (
@@ -387,7 +427,10 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
     );
     return (
       <section key={s.id} aria-labelledby={headingId} className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
-        <header className="flex items-center gap-3 py-3 pl-5 pr-3">
+        <header className="flex items-center gap-2 py-3 pl-4 pr-2">
+          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-line bg-bg text-accent-text">
+            <Icon name={SECTION_ICON[s.id] ?? "bookmark"} size={20} />
+          </span>
           <h3 id={headingId} className="min-w-0 flex-1">
             {collapsible ? (
               <button
@@ -406,6 +449,20 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
               title
             )}
           </h3>
+          {manageable && (
+            <button
+              type="button"
+              aria-label={t.sectionMore(s.name)}
+              aria-expanded={menuFor === `section:${s.id}`}
+              onClick={() => {
+                setRenaming(null);
+                setMenuFor(menuFor === `section:${s.id}` ? null : `section:${s.id}`);
+              }}
+              className="size-11 shrink-0 rounded-full text-xl text-muted hover:bg-line"
+            >
+              ⋯
+            </button>
+          )}
           <button
             type="button"
             aria-label={t.addIn(s.name)}
@@ -415,6 +472,53 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
             <Icon name="plus" size={20} strokeWidth={2.2} />
           </button>
         </header>
+        {manageable && menuFor === `section:${s.id}` && (
+          <div className="mb-3 border-y border-line bg-bg px-4 py-3">
+            {renaming?.id === s.id ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  renameSection(s);
+                  setMenuFor(null);
+                }}
+                className="space-y-2"
+              >
+                <input
+                  autoFocus
+                  aria-label={t.sectionName}
+                  value={renaming.name}
+                  maxLength={PLAN_SECTION_NAME_MAX}
+                  onChange={(e) => setRenaming({ id: s.id, name: e.target.value })}
+                  className={field}
+                />
+                <div className="flex gap-2">
+                  <button type="submit" disabled={busy || (s.custom && renaming.name.trim() === "")} className={`${chip} bg-btn-bg text-btn-tx disabled:opacity-60`}>
+                    {t.save}
+                  </button>
+                  <button type="button" onClick={() => setRenaming(null)} className={chip}>
+                    {bn.ideas.cancel}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setRenaming({ id: s.id, name: s.name })} className={`${chip} bg-surface`}>
+                  {t.rename}
+                </button>
+                {removable && (
+                  <ConfirmButton
+                    label={s.custom ? t.removeSection : t.hideSection}
+                    question={(s.custom ? t.removeSectionQ : t.hideSectionQ) + (inYear > 0 ? ` ${t.goalsMove(num(inYear), otherName)}` : "")}
+                    yesLabel={s.custom ? undefined : t.hideYes}
+                    disabled={busy}
+                    onConfirm={() => removeSection(s)}
+                    className={`${chip} bg-surface`}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )}
         {!isClosed && (
           <>
             {c.percent !== null && c.percent > 0 && (
@@ -453,24 +557,6 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
                 {open ? t.less : preview.length > 0 ? t.showMore(num(hidden)) : t.showRest(num(hidden))}
                 <Icon name="chevron" size={16} className={open ? "-rotate-90" : "rotate-90"} />
               </button>
-            )}
-            {s.custom && mine.length === 0 && (
-              <div className="border-t border-line px-3 py-2">
-                <ConfirmButton
-                  label={t.removeSection}
-                  question={t.removeSectionQ}
-                  disabled={busy}
-                  onConfirm={() =>
-                    void act(async () => {
-                      const repo = await getPlanRepo();
-                      // অন্য ট্যাবে লক্ষ্য যোগ হয়ে থাকতে পারে
-                      if ((await repo.listItems(year)).some((i) => i.section === s.id)) return;
-                      await repo.setCustomSections(year, custom.filter((x) => x.id !== s.id));
-                    }, t.removeFailed)
-                  }
-                  className={chip}
-                />
-              </div>
             )}
           </>
         )}
@@ -589,6 +675,17 @@ export function PlanView({ title, initialYear }: { title: string; initialYear?: 
 
           <h2 className="mb-3 mt-7 font-serif text-xl font-bold">{t.sectionsTitle}</h2>
           <div className="space-y-4">{sections.map(sectionCard)}</div>
+
+          {hiddenSections.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+              <span>{t.hiddenTitle}</span>
+              {hiddenSections.map((id) => (
+                <button key={id} type="button" disabled={busy} onClick={() => restoreSection(id)} className={chip}>
+                  ↺ {prefsNow.sectionNames[id] || t.sections[id]}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="mt-3">
             {naming !== null ? (

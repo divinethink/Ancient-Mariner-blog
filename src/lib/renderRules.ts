@@ -5,6 +5,8 @@ import {
   SPECIAL_DAY_KIND,
   TRIP_STATUS,
   PLAN_STATUS,
+  PLAN_RENAMABLE,
+  PLAN_HIDEABLE,
   CHAPTER_STATUS,
   CHAPTER_VISIBILITY,
   MEDIA_DELIVERY,
@@ -37,7 +39,9 @@ export function renderRules(tpl: string, ownerUid: string): string {
     .replaceAll("__BOOK_VISIBILITY__", list(BOOK_VISIBILITY))
     .replaceAll("__TRIP_STATUS__", list(TRIP_STATUS))
     .replaceAll("__SPECIAL_DAY_KIND__", list(SPECIAL_DAY_KIND))
-    .replaceAll("__PLAN_STATUS__", list(PLAN_STATUS));
+    .replaceAll("__PLAN_STATUS__", list(PLAN_STATUS))
+    .replaceAll("__PLAN_RENAMABLE__", list(PLAN_RENAMABLE))
+    .replaceAll("__PLAN_HIDEABLE__", list(PLAN_HIDEABLE));
   const left = out.match(/__[A-Z_]+__/);
   if (left) throw new Error(`অবসমাপ্ত placeholder: ${left[0]}`);
   return out;

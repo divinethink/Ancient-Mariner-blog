@@ -648,6 +648,10 @@ describe("পরিকল্পনা পাতা", () => {
     await assertFails(updateDoc(doc(owner(), "plans", "2027"), { bookTarget: 1000 }));
     await assertFails(setDoc(doc(other(), "plans", "2027"), plan()));
     await assertFails(getDoc(doc(anon(), "plans", "2027")));
+    await assertSucceeds(updateDoc(doc(owner(), "plans", "2027"), { sectionNames: { writing: "আমার লেখা" }, hiddenSections: ["welfare"] }));
+    await assertFails(updateDoc(doc(owner(), "plans", "2027"), { sectionNames: { book: "অন্য" } }));
+    await assertFails(updateDoc(doc(owner(), "plans", "2027"), { sectionNames: { writing: "" } }));
+    await assertFails(updateDoc(doc(owner(), "plans", "2027"), { hiddenSections: ["travel"] }));
   });
 
   it("planItems: owner পারে; অবৈধ মান ও অন্যরা পারে না", async () => {

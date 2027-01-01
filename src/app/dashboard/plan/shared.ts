@@ -1,7 +1,7 @@
 import type { Plan, PlanItemWithId } from "@/data/planRepo";
 import { bn } from "@/i18n/bn";
 import { formatBnNumber } from "@/lib/datetime";
-import { PLAN_SECTION, type PlanStatus } from "@/lib/enums";
+import { PLAN_HIDEABLE, PLAN_RENAMABLE, PLAN_SECTION, type PlanStatus } from "@/lib/enums";
 import { itemFraction, planPercent } from "@/lib/plan";
 
 export const num = formatBnNumber;
@@ -13,8 +13,14 @@ export const STATUS_LABEL: Record<PlanStatus, string> = bn.plan.status;
 
 export type SectionInfo = { id: string; name: string; custom: boolean };
 
-export function sectionList(custom: Plan["customSections"], items: readonly PlanItemWithId[]): SectionInfo[] {
-  const fixed: SectionInfo[] = PLAN_SECTION.map((id) => ({ id, name: bn.plan.sections[id], custom: false }));
+export function sectionList(custom: Plan["customSections"], items: readonly PlanItemWithId[], prefs?: Partial<Pick<Plan, "sectionNames" | "hiddenSections">> | null): SectionInfo[] {
+  const renamed = (id: string) => PLAN_RENAMABLE.find((x) => x === id);
+  // লুকানো খাতে কোনো লক্ষ্য থেকে গেলে (অন্য ট্যাব, আগের বছর থেকে আনা) খাতটি দেখাতেই হয়
+  const hidden = (id: string) => PLAN_HIDEABLE.some((x) => x === id && prefs?.hiddenSections?.includes(x)) && !items.some((i) => i.section === id);
+  const fixed: SectionInfo[] = PLAN_SECTION.filter((id) => !hidden(id)).map((id) => {
+    const own = renamed(id);
+    return { id, name: (own && prefs?.sectionNames?.[own]) || bn.plan.sections[id], custom: false };
+  });
   const own = custom.map((c) => ({ ...c, custom: true }));
   const known = new Set([...fixed, ...own].map((s) => s.id));
   // তালিকায় নেই এমন ভাগের লক্ষ্য যেন হারিয়ে না যায়
