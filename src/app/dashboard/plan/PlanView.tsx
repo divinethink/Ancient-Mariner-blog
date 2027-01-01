@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AddToggle } from "@/components/ui/AddToggle";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -24,8 +25,6 @@ import {
   PLAN_YEAR_MAX,
   PLAN_YEAR_MIN,
   canStar,
-  itemFraction,
-  planPercent,
   quarterOf,
   resolveItem,
   targetFraction,
@@ -37,8 +36,9 @@ import { ConfirmButton } from "../ConfirmButton";
 import { useSiteTimezone } from "../SiteSettingsProvider";
 import { FinishSheet } from "../shelf/FinishSheet";
 import { BeenSheet } from "./BeenSheet";
+import { CarrySheet } from "./CarrySheet";
 import { ItemSheet } from "./ItemSheet";
-import { STATUS_LABEL, chip, field, num, primary, sectionList } from "./shared";
+import { STATUS_LABEL, chip, field, fractionOf, num, primary, sectionList, tally, type Row } from "./shared";
 import { YearTarget } from "./YearTarget";
 
 type Data = {
@@ -49,19 +49,6 @@ type Data = {
   trips: TripWithId[];
   legacy: { book: number | undefined; trip: number | undefined };
 };
-type Row = PlanItemWithId & { missing: boolean };
-
-/** মুছে যাওয়া বই/ভ্রমণের লক্ষ্য হিসাবে আসে না */
-const fractionOf = (i: Row) => (i.missing ? null : itemFraction(i.status, i.doneCount, i.targetCount));
-const tally = (items: readonly Row[], extra: readonly (number | null)[] = []) => {
-  const fractions = [...items.map(fractionOf), ...extra];
-  return {
-    total: fractions.filter((f) => f !== null).length,
-    done: fractions.filter((f) => f === 1).length,
-    percent: planPercent(fractions),
-  };
-};
-
 /** টিক তুললে ফেরানোর জন্য আগের মান (এই ডিভাইসে) */
 const backKey = (id: string) => `am.plan.back.${id}`;
 function readBack<T>(id: string): T | null {
@@ -74,12 +61,12 @@ function readBack<T>(id: string): T | null {
 type TripBack = { status: TripWithId["status"]; districts: string[] };
 
 /** পরিকল্পনা পাতা — শুধু owner */
-export function PlanView({ title }: { title: string }) {
+export function PlanView({ title, initialYear }: { title: string; initialYear?: number | undefined }) {
   const t = bn.plan;
   const tz = useSiteTimezone();
   const [today] = useState(() => dayKey(Date.now(), tz));
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)));
-  const [quarter, setQuarter] = useState<Quarter | null>(() => quarterOf(today));
+  const [year, setYear] = useState(() => initialYear ?? Number(today.slice(0, 4)));
+  const [quarter, setQuarter] = useState<Quarter | null>(() => (year === Number(today.slice(0, 4)) ? quarterOf(today) : null));
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
@@ -92,6 +79,7 @@ export function PlanView({ title }: { title: string }) {
   const [note, setNote] = useState("");
   const [finished, setFinished] = useState<{ id: string; back: BookPatch } | null>(null);
   const [beenFor, setBeenFor] = useState<string | null>(null);
+  const [carrying, setCarrying] = useState(false);
 
   useEffect(() => {
     let dead = false;
@@ -113,6 +101,7 @@ export function PlanView({ title }: { title: string }) {
     };
   }, [year, version]);
 
+  const thisYear = Number(today.slice(0, 4));
   const ready = data?.year === year ? data : null;
   const books = ready?.books ?? [];
   const trips = ready?.trips ?? [];
@@ -134,6 +123,8 @@ export function PlanView({ title }: { title: string }) {
   const quarterTally = quarter === null ? null : tally(items.filter((i) => i.quarter === quarter));
   const starred = items.filter((i) => i.starred && i.status !== "dropped");
 
+  const unfinished = items.filter((i) => !i.missing && i.status !== "done" && i.status !== "dropped");
+
   const reload = () => setVersion((v) => v + 1);
   const goYear = (y: number) => {
     setYear(y);
@@ -141,6 +132,7 @@ export function PlanView({ title }: { title: string }) {
     setSection("book");
     setMenuFor(null);
     setNaming(null);
+    setCarrying(false);
     setError("");
     setNote("");
     setFailed(false);
@@ -417,6 +409,12 @@ export function PlanView({ title }: { title: string }) {
             </p>
           </section>
 
+          {quarter !== null && (year < thisYear || (year === thisYear && quarter <= quarterOf(today))) && (
+            <Link href={`/dashboard/plan/review?year=${year}&q=${quarter}`} className={`${chip} mt-3 flex w-full items-center justify-center text-accent-text`}>
+              {t.review.open(t.quarterShort[quarter - 1])}
+            </Link>
+          )}
+
           {items.length === 0 && yearTally.total === 0 && (
             <div className="mt-4 space-y-3">
               <EmptyState icon="check" text={t.empty} />
@@ -547,6 +545,17 @@ export function PlanView({ title }: { title: string }) {
               {t.add}
             </button>
           )}
+
+          {year < PLAN_YEAR_MAX && unfinished.length > 0 && (
+            <button type="button" onClick={() => setCarrying(true)} className={`${chip} mt-3 w-full text-accent-text`}>
+              {t.carry.open(num(year + 1))}
+            </button>
+          )}
+          {year <= thisYear && (
+            <Link href={`/dashboard/year?year=${year}`} className="mt-2 flex min-h-11 items-center justify-center text-sm text-accent-text underline">
+              {bn.year.title}
+            </Link>
+          )}
         </>
       )}
 
@@ -582,6 +591,23 @@ export function PlanView({ title }: { title: string }) {
           error={error}
           onSave={(day, districts) => markBeen(trips.find((x) => x.id === beenFor)!, day, districts)}
           onClose={() => setBeenFor(null)}
+        />
+      )}
+
+      {carrying && ready && (
+        <CarrySheet
+          year={year}
+          items={unfinished}
+          custom={custom}
+          onClose={() => {
+            setCarrying(false);
+            reload();
+          }}
+          onDone={() => {
+            setCarrying(false);
+            setNote(t.carry.saved(num(year + 1)));
+            reload();
+          }}
         />
       )}
 

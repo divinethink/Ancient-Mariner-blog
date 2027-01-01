@@ -21,6 +21,7 @@ import { dailyTaskFor } from "@/lib/dailyTask";
 import { sortUpcoming, yearsAt } from "@/lib/specialDays";
 import { daysSince, isSnoozed, pickStaleDraft } from "@/lib/staleDrafts";
 import { OnThisDay } from "./OnThisDay";
+import { PlanCard } from "./PlanCard";
 import { useSiteTimezone } from "./SiteSettingsProvider";
 import { useHomeCards } from "./useHomeCards";
 
@@ -104,6 +105,7 @@ export function HomeCards() {
     <div className="mb-4 space-y-3">
       <LetterReady />
       <UpcomingDays />
+      <PlanCard monthly={prefs.plan} />
       {prefs.pick && <StaleDraft />}
       {prefs.pick && <IdeaPick />}
       <OnThisDay />

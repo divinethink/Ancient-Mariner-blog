@@ -10,6 +10,7 @@ const ROWS: [HomeCard, string][] = [
   ["glance", bn.home.prefGlance],
   ["pick", bn.home.prefPick],
   ["daily", bn.home.prefDaily],
+  ["plan", bn.home.prefPlan],
 ];
 
 /** লাইব্রেরি হোমের কার্ড বন্ধ/চালু — প্রতি-ডিভাইস (localStorage) */

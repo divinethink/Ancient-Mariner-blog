@@ -23,11 +23,11 @@ const nav = "flex size-11 items-center justify-center rounded-full text-2xl text
 
 type Data = { posts: PostWithId[]; books: BookWithId[]; trips: TripWithId[]; learned: IdeaWithId[] };
 
-export function YearView() {
+export function YearView({ initialYear }: { initialYear?: number | undefined }) {
   const t = bn.year;
   const tz = useSiteTimezone();
   const [thisYear] = useState(() => Number(dayKey(Date.now(), tz).slice(0, 4)));
-  const [year, setYear] = useState(thisYear);
+  const [year, setYear] = useState(() => Math.min(initialYear ?? thisYear, thisYear));
   const [data, setData] = useState<Data | undefined>();
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);

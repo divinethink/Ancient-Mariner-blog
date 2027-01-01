@@ -53,8 +53,8 @@ const NAV_KEY = "navCollapsed";
 export const readNavCollapsed = (): boolean => prefs.get(NAV_KEY) === "1";
 export const saveNavCollapsed = (on: boolean): void => prefs.set(NAV_KEY, on ? "1" : "0");
 
-// লাইব্রেরি হোমের কার্ড (দৈনিক-লক্ষ্য / At a Glance / আইডিয়া-বাছাই) — প্রতি-ডিভাইস, default চালু (P7a)
-export type HomeCard = "goal" | "glance" | "pick" | "daily";
+// লাইব্রেরি হোমের কার্ড (দৈনিক-লক্ষ্য / At a Glance / আইডিয়া-বাছাই / মাসিক পরিকল্পনা) — প্রতি-ডিভাইস, default চালু (P7a)
+export type HomeCard = "goal" | "glance" | "pick" | "daily" | "plan";
 const HOME_KEY = (c: HomeCard) => `homeCard:${c}`;
 // goal/glance/pick ডিফল্ট চালু; daily (আজকের একটি কাজ) ডিফল্ট বন্ধ — শুধু স্পষ্টভাবে চালু করলে দেখায়
 export const readHomeCard = (c: HomeCard): boolean => (c === "daily" ? prefs.get(HOME_KEY(c)) === "1" : prefs.get(HOME_KEY(c)) !== "0");

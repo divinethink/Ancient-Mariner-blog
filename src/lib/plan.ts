@@ -82,3 +82,29 @@ export function resolveItem<T extends Linkable>(item: T, books: readonly SourceB
   }
   return { ...item, missing: false };
 }
+
+/** সর্বশেষ যে ত্রৈমাসিক শেষ হয়েছে (দিন-key সাইট-timezone-এর) */
+export function lastEndedQuarter(todayKey: string): { year: number; quarter: Quarter } {
+  const year = Number(todayKey.slice(0, 4));
+  const now = quarterOf(todayKey);
+  return now === 1 ? { year: year - 1, quarter: 4 } : { year, quarter: (now - 1) as Quarter };
+}
+
+const QUARTER_END = ["03-31", "06-30", "09-30", "12-31"] as const;
+
+/** পর্যালোচনার মতো কিছু ছিল কিনা: ত্রৈমাসিকটির লক্ষ্য, বা ত্রৈমাসিক ছাড়া এমন লক্ষ্য যা সময় শেষের আগেই যোগ হয়েছিল */
+export function hasReviewable(items: readonly { quarter?: Quarter | undefined; createdDay: string }[], year: number, quarter: Quarter): boolean {
+  const end = `${year}-${QUARTER_END[quarter - 1]}`;
+  return items.some((i) => i.quarter === quarter || (i.quarter === undefined && i.createdDay <= end));
+}
+
+/** পরের বছরে কপির স্থির id — দুবার সেভেও একটাই কপি */
+export const carryId = (itemId: string, toYear: number): string => `c${toYear}${itemId}`.slice(0, 40);
+
+type Carryable = { id: string; bookId?: string | undefined; tripId?: string | undefined };
+
+/** যেগুলো পরের বছরে আগেই আছে: আনা কপি, বা একই বই/ভ্রমণ */
+export function carriedIds(items: readonly Carryable[], later: readonly (Carryable & { carriedFrom?: string | undefined })[]): Set<string> {
+  const there = items.filter((i) => later.some((x) => x.carriedFrom === i.id || (i.bookId && x.bookId === i.bookId) || (i.tripId && x.tripId === i.tripId)));
+  return new Set(there.map((i) => i.id));
+}

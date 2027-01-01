@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStar, resolveItem, effectiveStatus, itemFraction, planPercent, quarterOf, reviewId, targetFraction, yearTarget } from "./plan";
+import { canStar, carryId, hasReviewable, lastEndedQuarter, resolveItem, effectiveStatus, itemFraction, planPercent, quarterOf, reviewId, targetFraction, yearTarget } from "./plan";
 
 describe("plan হিসাব", () => {
   it("ত্রৈমাসিক ও পর্যালোচনার id", () => {
@@ -46,5 +46,25 @@ describe("resolveItem", () => {
     const r = resolveItem(item, [{ id: "b1", title: "বই", status: "finished" }], []);
     expect([r.title, r.status, r.missing]).toEqual(["বই", "done", false]);
     expect(resolveItem(item, [], []).missing).toBe(true);
+  });
+});
+
+describe("পর্যালোচনা", () => {
+  it("সর্বশেষ শেষ হওয়া ত্রৈমাসিক", () => {
+    expect(lastEndedQuarter("2027-01-01")).toEqual({ year: 2026, quarter: 4 });
+    expect(lastEndedQuarter("2027-04-01")).toEqual({ year: 2027, quarter: 1 });
+    expect(lastEndedQuarter("2027-12-31")).toEqual({ year: 2027, quarter: 3 });
+  });
+
+  it("পরে যোগ করা লক্ষ্য পুরনো ত্রৈমাসিকের কার্ড আনে না", () => {
+    expect(hasReviewable([{ createdDay: "2027-04-02" }], 2027, 1)).toBe(false);
+    expect(hasReviewable([{ createdDay: "2027-03-31" }], 2027, 1)).toBe(true);
+    expect(hasReviewable([{ quarter: 1, createdDay: "2027-04-02" }], 2027, 1)).toBe(true);
+    expect(hasReviewable([{ quarter: 2, createdDay: "2027-01-01" }], 2027, 1)).toBe(false);
+  });
+
+  it("কপির id স্থির ও সর্বোচ্চ ৪০ অক্ষর", () => {
+    expect(carryId("abc", 2028)).toBe("c2028abc");
+    expect(carryId("a".repeat(40), 2028)).toHaveLength(40);
   });
 });
