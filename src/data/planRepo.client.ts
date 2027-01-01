@@ -8,6 +8,8 @@ import {
   PlanItemNotFoundError,
   PlanLineSchema,
   PlanNoteSchema,
+  PlanPercentSchema,
+  PlanReportSchema,
   PlanQuarterSchema,
   PlanSectionSchema,
   PlanTargetCountSchema,
@@ -125,9 +127,13 @@ export function createPlanRepoClient(db: Firestore, ownerUid: string): PlanRepo 
   async function saveReview(year: number, quarter: Quarter, input: PlanReviewInput): Promise<void> {
     PlanYearSchema.parse(year);
     const ref = doc(db, "planReviews", reviewId(year, PlanQuarterSchema.parse(quarter)));
-    const text = { good: PlanNoteSchema.parse(input.good), blocked: PlanNoteSchema.parse(input.blocked), next: PlanNoteSchema.parse(input.next) };
-    if ((await getDoc(ref)).exists()) await updateDoc(ref, { ...text, updatedAt: serverTimestamp() });
-    else await setDoc(ref, { year, quarter, ...text, ...created() });
+    const fields = {
+      report: PlanReportSchema.parse(input.report),
+      ...(input.percent === null ? {} : { percent: PlanPercentSchema.parse(input.percent) }),
+    };
+    const snap = await getDoc(ref);
+    if (!snap.exists()) await setDoc(ref, { year, quarter, ...fields, ...created() });
+    else if (!snap.data().report) await updateDoc(ref, { ...fields, updatedAt: serverTimestamp() });
   }
 
   return { getPlan, setTarget, setCustomSections, listItems, createItem, updateItem, deleteItem, listReviews, saveReview };

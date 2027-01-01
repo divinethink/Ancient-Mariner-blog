@@ -671,5 +671,9 @@ describe("পরিকল্পনা পাতা", () => {
     await assertFails(setDoc(doc(owner(), "planReviews", "2027-q2"), review()));
     await assertFails(setDoc(doc(owner(), "planReviews", "2027-q5"), review({ quarter: 5 })));
     await assertFails(getDoc(doc(anon(), "planReviews", "2027-q1")));
+    await assertSucceeds(updateDoc(doc(owner(), "planReviews", "2027-q1"), { percent: 22, report: { sections: [], done: [] } }));
+    await assertFails(updateDoc(doc(owner(), "planReviews", "2027-q1"), { percent: 101 }));
+    await assertFails(updateDoc(doc(owner(), "planReviews", "2027-q1"), { report: { sections: [], done: [], extra: 1 } }));
+    await assertFails(updateDoc(doc(other(), "planReviews", "2027-q1"), { percent: 10 }));
   });
 });

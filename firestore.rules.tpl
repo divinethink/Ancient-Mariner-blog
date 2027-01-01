@@ -120,7 +120,13 @@ service cloud.firestore {
           && reviewId == string(request.resource.data.year) + '-q' + string(request.resource.data.quarter)
           && request.resource.data.get('good', '').size() <= 1000
           && request.resource.data.get('blocked', '').size() <= 1000
-          && request.resource.data.get('next', '').size() <= 1000;
+          && request.resource.data.get('next', '').size() <= 1000
+          && (!('percent' in request.resource.data)
+              || (request.resource.data.percent is int && request.resource.data.percent >= 0 && request.resource.data.percent <= 100))
+          && (!('report' in request.resource.data)
+              || (request.resource.data.report.keys().hasOnly(['sections', 'done'])
+                  && request.resource.data.report.sections is list && request.resource.data.report.sections.size() <= 30
+                  && request.resource.data.report.done is list && request.resource.data.report.done.size() <= 600));
     }
 
     match /plans/{planId} {

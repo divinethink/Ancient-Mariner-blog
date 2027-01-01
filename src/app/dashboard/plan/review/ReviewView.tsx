@@ -2,49 +2,48 @@
 
 import { useEffect, useState } from "react";
 import { getBookRepo } from "@/data/bookRepo.wire";
-import type { Plan, PlanReviewInput } from "@/data/planRepo";
+import type { Plan, PlanReview } from "@/data/planRepo";
 import { getPlanRepo } from "@/data/planRepo.wire";
 import { carryToNextYear } from "@/data/planCarry";
 import { getTripRepo } from "@/data/tripRepo.wire";
+import { loadYearGoal } from "@/data/yearGoal";
 import { bn } from "@/i18n/bn";
-import { PLAN_NOTE_MAX, PLAN_YEAR_MAX, carriedIds, resolveItem, type Quarter } from "@/lib/plan";
-import { chip, field, num, primary, tally, type Row } from "../shared";
+import { finishedInYear } from "@/lib/books";
+import { dayKey, formatDate } from "@/lib/datetime";
+import { PLAN_YEAR_MAX, carriedIds, quarterOf, resolveItem, targetFraction, type Quarter } from "@/lib/plan";
+import { buildReport } from "@/lib/planReport";
+import { beenInYear } from "@/lib/trips";
+import { useSiteTimezone } from "../../SiteSettingsProvider";
+import { chip, fractionOf, num, primary, sectionList, type Row } from "../shared";
+import { ReportCard, type ReportData } from "./ReportCard";
 
 type Choice = "quarter" | "year" | "drop";
-type Data = { items: Row[]; carried: Set<string>; custom: Plan["customSections"] };
+type Saved = ReportData & { at: Date };
+type Data = {
+  /** এই ত্রৈমাসিকে রাখা লক্ষ্য */
+  items: Row[];
+  carried: Set<string>;
+  custom: Plan["customSections"];
+  live: ReportData;
+  saved: Saved | undefined;
+  previous: ReportData | undefined;
+};
 
-const EMPTY: PlanReviewInput = { good: "", blocked: "", next: "" };
+const toSaved = (r: PlanReview | undefined): Saved | undefined => (r?.report ? { percent: r.percent ?? null, report: r.report, at: r.updatedAt } : undefined);
 
-/** ত্রৈমাসিক পর্যালোচনা। বাছাইগুলো সেভ চাপলে তবেই কাজে লাগে; দুবার সেভেও কপি একটাই */
+/** ত্রৈমাসিক পর্যালোচনা। রিপোর্ট নিজে থেকে তৈরি; বাছাইগুলো সেভ চাপলে তবেই কাজে লাগে */
 export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }) {
   const t = bn.plan.review;
+  const tz = useSiteTimezone();
+  const [today] = useState(() => dayKey(Date.now(), tz));
   const [data, setData] = useState<Data | null>(null);
-  const [text, setText] = useState<PlanReviewInput>(EMPTY);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // লেখার ঘর শুধু প্রথমবার ভরে — তালিকা নতুন করে আনলে টাইপ করা লেখা থাকে
   useEffect(() => {
-    let dead = false;
-    getPlanRepo()
-      .then((r) => r.listReviews(year))
-      .then((list) => {
-        const own = list.find((x) => x.quarter === quarter);
-        if (!dead && own) setText({ good: own.good, blocked: own.blocked, next: own.next });
-        if (!dead) setVersion((v) => v || 1);
-      })
-      .catch(() => !dead && setFailed(true));
-    return () => {
-      dead = true;
-    };
-  }, [year, quarter, attempt]);
-
-  useEffect(() => {
-    if (version === 0) return;
     let dead = false;
     getPlanRepo()
       .then((r) =>
@@ -52,35 +51,68 @@ export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }
           r.getPlan(year),
           r.listItems(year),
           year < PLAN_YEAR_MAX ? r.listItems(year + 1) : Promise.resolve([]),
+          r.listReviews(year),
           getBookRepo().then((b) => b.list()),
           getTripRepo().then((x) => x.list()),
+          loadYearGoal(year, "book"),
+          loadYearGoal(year, "trip"),
         ]),
       )
-      .then(([plan, items, later, books, trips]) => {
+      .then(([plan, items, later, reviews, books, trips, bookTarget, tripTarget]) => {
         if (dead) return;
-        const own = items.filter((i) => i.quarter === quarter).map((i) => resolveItem(i, books, trips));
+        const rows = items.map((i) => resolveItem(i, books, trips));
+        const custom = plan?.customSections ?? [];
+        // বছরের সংখ্যা-লক্ষ্যও একটি করে লক্ষ্য (পরিকল্পনা পাতার মতোই)
+        const targets = (
+          [
+            ["book", finishedInYear(books, year), bookTarget],
+            ["travel", beenInYear(trips, year), tripTarget],
+          ] as const
+        ).flatMap(([section, done, target]) => {
+          const fraction = targetFraction(done, target);
+          return fraction === null ? [] : [{ id: `target-${section}`, section, title: t.targetGoal[section](num(done), num(target)), fraction }];
+        });
+        const live = buildReport(sectionList(custom, rows), [
+          ...targets,
+          ...rows.map((i) => ({
+            id: i.id,
+            section: i.section,
+            title: `${i.title || bn.plan.linked}${i.targetCount ? ` (${num(i.doneCount ?? 0)} / ${num(i.targetCount)})` : ""}`,
+            fraction: fractionOf(i),
+          })),
+        ]);
+        const own = rows.filter((i) => i.quarter === quarter);
         setData({
           items: own,
           carried: carriedIds(own, later),
-          custom: plan?.customSections ?? [],
+          custom,
+          live,
+          saved: toSaved(reviews.find((x) => x.quarter === quarter)),
+          previous: toSaved(reviews.find((x) => x.quarter === quarter - 1)),
         });
+        setFailed(false);
       })
       .catch(() => !dead && setFailed(true));
     return () => {
       dead = true;
     };
-  }, [year, quarter, version]);
+  }, [year, quarter, version, t]);
 
+  const thisYear = Number(today.slice(0, 4));
+  /** শেষ না হওয়া ত্রৈমাসিকে শুধু দেখা যায়, যাতে অসম্পূর্ণ রিপোর্ট জমা না হয় */
+  const ended = year < thisYear || (year === thisYear && quarter < quarterOf(today));
   const pending = (data?.items ?? []).filter((i) => !i.missing && (i.status === "pending" || i.status === "doing"));
-  const count = tally(data?.items ?? []);
   const options: Choice[] = [
     ...(quarter < 4 ? (["quarter"] as const) : []),
     ...(year < PLAN_YEAR_MAX ? (["year"] as const) : []),
     "drop",
   ];
 
+  const deciding = pending.some((i) => choices[i.id] !== undefined);
+  const canSave = ended && !!data && (deciding || (!data.saved && data.live.percent !== null));
+
   async function save() {
-    if (busy || !data) return;
+    if (busy || !data || !canSave) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -91,8 +123,8 @@ export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }
         else if (choice === "drop") await repo.updateItem(item.id, { status: "dropped" });
       }
       await carryToNextYear(repo, year, pending.filter((i) => choices[i.id] === "year"), data.custom);
-      // সবশেষে, যাতে মাঝপথে ব্যর্থ হলে হোমের কার্ড থেকে যায়
-      await repo.saveReview(year, quarter, text);
+      // সিদ্ধান্তের আগে পর্দায় যে রিপোর্ট ছিল সেটিই জমা হয়; সবশেষে, যাতে মাঝপথে ব্যর্থ হলে হোমের কার্ড থেকে যায়
+      if (!data.saved) await repo.saveReview(year, quarter, data.live);
       setChoices({});
       setMessage({ ok: true, text: t.saved });
     } catch {
@@ -107,7 +139,6 @@ export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }
       <h1 className="font-serif text-3xl font-bold">{t.title}</h1>
       <p className="text-sm text-muted">
         {bn.plan.quarterMonths[quarter - 1]} {num(year)}
-        {count.total > 0 ? ` · ${bn.plan.doneOf(num(count.total), num(count.done))}` : ""}
       </p>
 
       {failed && (
@@ -117,8 +148,7 @@ export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }
             type="button"
             onClick={() => {
               setFailed(false);
-              if (version === 0) setAttempt((a) => a + 1);
-              else setVersion((v) => v + 1);
+              setVersion((v) => v + 1);
             }}
             className={`${chip} mt-2`}
           >
@@ -137,6 +167,9 @@ export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }
           }}
           className="mt-4 space-y-4"
         >
+          <p className="text-sm text-muted">{data.saved ? t.frozen(formatDate(data.saved.at, tz)) : ended ? "" : t.preview}</p>
+          <ReportCard year={year} quarter={quarter} current={data.saved ?? data.live} previous={data.previous} />
+
           <h2 className="font-serif text-xl font-bold">{t.pendingTitle}</h2>
           {pending.length === 0 && <p className="text-sm text-muted">{t.nothingPending}</p>}
           {pending.map((i) => {
@@ -151,7 +184,7 @@ export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }
                       key={o}
                       type="button"
                       aria-pressed={picked === o}
-                      disabled={busy || carried}
+                      disabled={busy || carried || !ended}
                       onClick={() =>
                         setChoices((c) => {
                           const rest = { ...c };
@@ -170,27 +203,16 @@ export function ReviewView({ year, quarter }: { year: number; quarter: Quarter }
             );
           })}
 
-          {(["good", "blocked", "next"] as const).map((k) => (
-            <label key={k} className="block">
-              <span className="mb-1 block font-semibold">{t.fields[k]}</span>
-              <textarea
-                rows={4}
-                maxLength={PLAN_NOTE_MAX}
-                value={text[k]}
-                onChange={(e) => setText((v) => ({ ...v, [k]: e.target.value }))}
-                className={field}
-              />
-            </label>
-          ))}
-
           {message && (
             <p role={message.ok ? "status" : "alert"} className="text-sm text-accent-text">
               {message.text}
             </p>
           )}
-          <button type="submit" disabled={busy} className={primary}>
-            {busy ? bn.plan.saving : t.save}
-          </button>
+          {canSave && (
+            <button type="submit" disabled={busy} className={primary}>
+              {busy ? bn.plan.saving : data.saved ? t.apply : t.save}
+            </button>
+          )}
         </form>
       )}
     </>

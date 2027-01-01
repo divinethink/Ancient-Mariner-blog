@@ -71,12 +71,32 @@ export const PlanItemSchema = z.object({
 export type PlanItem = z.infer<typeof PlanItemSchema>;
 export type PlanItemWithId = PlanItem & { id: string };
 
+/** সেভের দিনের রিপোর্ট; পরে আর বদলায় না */
+export const PlanReportSchema = z.object({
+  sections: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string(),
+        done: z.number().int().min(0),
+        total: z.number().int().min(0),
+        percent: z.number().int().min(0).max(100),
+        remaining: z.array(z.string()),
+      }),
+    )
+    .max(30),
+  done: z.array(z.object({ id: z.string().min(1), title: z.string() })).max(600),
+});
+export const PlanPercentSchema = z.number().int().min(0).max(100);
+
 export const PlanReviewSchema = z.object({
   year: PlanYearSchema,
   quarter: PlanQuarterSchema,
   good: z.string().default(""),
   blocked: z.string().default(""),
   next: z.string().default(""),
+  percent: PlanPercentSchema.optional().catch(undefined),
+  report: PlanReportSchema.optional().catch(undefined),
   ...meta,
 });
 export type PlanReview = z.infer<typeof PlanReviewSchema>;
@@ -122,7 +142,8 @@ export type PlanItemPatch = {
   doneCount?: number;
 };
 
-export type PlanReviewInput = { good: string; blocked: string; next: string };
+/** `percent` null = গোনার মতো লক্ষ্য ছিল না */
+export type PlanReviewInput = { percent: number | null; report: z.infer<typeof PlanReportSchema> };
 
 export class PlanItemNotFoundError extends Error {
   constructor(public readonly id: string) {
@@ -146,5 +167,6 @@ export interface PlanRepo {
   /** না থাকলেও সফল; সংযুক্ত বই/ভ্রমণ মোছে না */
   deleteItem(id: string): Promise<void>;
   listReviews(year: number): Promise<PlanReview[]>;
+  /** প্রথম রিপোর্টই থাকে; দ্বিতীয়বার সেভে কিছু বদলায় না। পুরনো লেখা (good/blocked/next) অক্ষত */
   saveReview(year: number, quarter: Quarter, input: PlanReviewInput): Promise<void>;
 }

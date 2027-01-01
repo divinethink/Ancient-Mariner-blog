@@ -33,7 +33,7 @@ export function PlanCard({ monthly }: { monthly: boolean }) {
       const due = lastEndedQuarter(today);
       const [dueItems, reviews] = await Promise.all([repo.listItems(due.year), repo.listReviews(due.year)]);
       const dated = dueItems.map((i) => ({ quarter: i.quarter, createdDay: dayKey(i.createdAt, tz) }));
-      if (!reviews.some((r) => r.quarter === due.quarter) && hasReviewable(dated, due.year, due.quarter)) return { kind: "review", ...due };
+      if (!reviews.some((r) => r.quarter === due.quarter && r.report) && hasReviewable(dated, due.year, due.quarter)) return { kind: "review", ...due };
       if (!monthly || prefs.get(HIDDEN_KEY) === today.slice(0, 7)) return null;
 
       const year = Number(today.slice(0, 4));
