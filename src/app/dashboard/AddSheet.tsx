@@ -339,7 +339,7 @@ export function AddProvider({ children }: { children: ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="add-sheet-title"
-            className={`relative z-10 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-surface p-5 ${isDiary ? "pb-0" : "pb-[max(1.5rem,env(safe-area-inset-bottom))]"} shadow-xl md:rounded-3xl`}
+            className={`relative z-10 max-h-[calc(100dvh-1rem)] w-full max-w-md ${mode === "notebook" ? "lg:max-w-xl" : ""} overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-surface p-5 ${isDiary ? "pb-0" : "pb-[max(1.5rem,env(safe-area-inset-bottom))]"} shadow-xl md:rounded-3xl`}
           >
             <div className="mb-3 flex items-center justify-between">
               <h2 id="add-sheet-title" className="font-serif text-xl font-bold">
@@ -356,33 +356,33 @@ export function AddProvider({ children }: { children: ReactNode }) {
             </div>
 
             {mode === "notebook" ? (
-              <div className="space-y-2">
+              <div className="grid gap-2 lg:grid-cols-2">
                 <Link href="/dashboard/plan" onClick={() => setMode("closed")} className={row}>
-                  <span aria-hidden>🎯</span>
+                  <Icon name="target" size={20} className="shrink-0 text-muted" />
                   {bn.plan.title}
                 </Link>
                 <Link href="/dashboard/learned" onClick={() => setMode("closed")} className={row}>
-                  <span aria-hidden>💡</span>
+                  <Icon name="idea" size={20} className="shrink-0 text-muted" />
                   {bn.learned.title}
                 </Link>
                 <Link href="/dashboard/shelf" onClick={() => setMode("closed")} className={row}>
-                  <span aria-hidden>📖</span>
+                  <Icon name="projects" size={20} className="shrink-0 text-muted" />
                   {bn.shelf.menu}
                 </Link>
                 <Link href="/dashboard/trips" onClick={() => setMode("closed")} className={row}>
-                  <span aria-hidden>🧭</span>
+                  <Icon name="pin" size={20} className="shrink-0 text-muted" />
                   {bn.trips.menu}
                 </Link>
                 <Link href="/dashboard/days" onClick={() => setMode("closed")} className={row}>
-                  <span aria-hidden>🎂</span>
+                  <Icon name="calendar" size={20} className="shrink-0 text-muted" />
                   {bn.days.menu}
                 </Link>
                 <Link href="/dashboard/letters" onClick={() => setMode("closed")} className={row}>
-                  <span aria-hidden>💌</span>
+                  <Icon name="mail" size={20} className="shrink-0 text-muted" />
                   {bn.letters.menu}
                 </Link>
                 <Link href="/dashboard/ideas" onClick={() => setMode("closed")} className={row}>
-                  <span aria-hidden>📥</span>
+                  <Icon name="inbox" size={20} className="shrink-0 text-muted" />
                   <span className="flex-1">{bn.dashboard.ideasInbox}</span>
                   {inboxCount > 0 && (
                     <span className="rounded-full bg-btn-bg px-2 text-sm text-btn-tx">{t.menuCount(inboxCount)}</span>

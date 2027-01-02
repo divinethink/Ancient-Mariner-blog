@@ -108,15 +108,12 @@ export function SidePanel({
 }) {
   const path = usePathname();
   const { openNotebook } = useAdd();
-  // আইডিয়া/ইনবক্সের আলাদা লিংক আছে, তাই "খাতা" সেখানে সক্রিয় দেখায় না
-  const notebookOn = NOTEBOOK_PAGES.some(
-    (p) => p !== "/dashboard/ideas" && p !== "/dashboard/inbox" && (path === p || path.startsWith(`${p}/`)),
-  );
+  const notebookOn = NOTEBOOK_PAGES.some((p) => path === p || path.startsWith(`${p}/`));
   const side = (p: string) =>
     `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm ${collapsed ? "justify-center" : ""} ${
       path === p ? "bg-line font-semibold text-accent-text" : "text-muted hover:bg-line"
     }`;
-  // ক্রম: খুঁজুন → লাইব্রেরি → প্রজেক্ট → নতুন লেখা → খাতা → আইডিয়া ও ইনবক্স → দিনলিপি → মেনু (পূর্ণ-লেখা খোঁজ প্যালেটের ভেতরে)
+  // ক্রম: খুঁজুন → লাইব্রেরি → প্রজেক্ট → নতুন লেখা → খাতা → দিনলিপি → মেনু (পূর্ণ-লেখা খোঁজ প্যালেটের ভেতরে)
   const linksTop: { href: string; icon: IconName; label: string }[] = [
     { href: "/dashboard", icon: "library", label: bn.nav.library },
     { href: "/dashboard/projects", icon: "projects", label: bn.nav.projects },
@@ -163,17 +160,6 @@ export function SidePanel({
         <Icon name="organize" size={20} />
         {!collapsed && <span>{bn.nav.notebook}</span>}
       </button>
-      <Link
-        href="/dashboard/ideas"
-        aria-label={bn.dashboard.ideasInbox}
-        title={bn.dashboard.ideasInbox}
-        className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm ${collapsed ? "justify-center" : ""} ${
-          path === "/dashboard/ideas" || path === "/dashboard/inbox" ? "bg-line font-semibold text-accent-text" : "text-muted hover:bg-line"
-        }`}
-      >
-        <Icon name="idea" size={20} />
-        {!collapsed && <span>{bn.dashboard.ideasInbox}</span>}
-      </Link>
       {linksBottom.map(renderLink)}
       <button
         type="button"
